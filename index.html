@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kitchen</title>
+  <meta name="description" content="Recipes and a pantry list that stay on your device.">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Kitchen</h1>
+    <nav aria-label="Sections">
+      <button type="button" data-view="recipes" aria-current="page">Recipes</button>
+    </nav>
+  </header>
+
+  <p id="message" role="status" hidden></p>
+
+  <main>
+    <section id="view-recipes" data-view-panel="recipes">
+      <div class="row">
+        <h2>Recipes</h2>
+        <button type="button" id="add-recipe">Add recipe</button>
+      </div>
+      <ul id="recipe-list" class="list"></ul>
+      <article id="recipe-detail" class="card" hidden></article>
+      <form id="recipe-form" class="card" hidden novalidate>
+        <h3 id="recipe-form-title">Add recipe</h3>
+        <label>Title <input name="title" maxlength="120" autocomplete="off"></label>
+        <label>Servings <input name="servings" inputmode="numeric" value="2"></label>
+        <label>Ingredients, one per line
+          <textarea name="ingredients" rows="5" placeholder="200 g pasta&#10;2 tbsp pesto&#10;salt"></textarea>
+        </label>
+        <label>Steps <textarea name="steps" rows="5"></textarea></label>
+        <div class="form-actions">
+          <button type="submit">Save</button>
+          <button type="button" class="secondary" data-action="cancel-recipe">Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

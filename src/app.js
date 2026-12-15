@@ -5,6 +5,7 @@ import {
 import { loadData, saveData } from './storage.js';
 import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
 import { searchAll } from './search.js';
+import { exportData, importData } from './backup.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
@@ -231,6 +232,42 @@ $('#view-pantry').addEventListener('click', (event) => {
 $('#search').addEventListener('input', (event) => {
   query = event.target.value;
   render();
+});
+
+// Backup
+
+$('#export').addEventListener('click', () => {
+  const blob = new Blob([exportData(data)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `kitchen-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  showMessage('Backup saved to your downloads.');
+});
+
+$('#import').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  event.target.value = '';
+  const result = importData(text);
+  if (!result.ok) {
+    showMessage(result.error, 'error');
+    return;
+  }
+  const { recipes, pantry } = result.data;
+  if (!confirm(`Replace everything in the app with this backup (${recipes.length} recipes, ${pantry.length} pantry items)?`)) return;
+  openRecipeId = null;
+  save(result.data);
+  showMessage('Backup imported.');
+});
+
+$('#clear-all').addEventListener('click', () => {
+  if (!confirm('Delete all recipes and pantry items? Export a backup first if you might want them back.')) return;
+  openRecipeId = null;
+  save(emptyData());
+  showMessage('All data deleted.');
 });
 
 function render() {

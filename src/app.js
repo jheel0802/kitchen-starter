@@ -3,11 +3,13 @@ import {
   emptyData, addRecipe, updateRecipe, deleteRecipe, parseIngredients, formatIngredient,
 } from './recipes.js';
 import { loadData, saveData } from './storage.js';
+import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
 let openRecipeId = null;
 let editingRecipeId = null;
+let editingPantryId = null;
 
 const $ = (selector) => document.querySelector(selector);
 const field = (form, name) => form.elements.namedItem(name);
@@ -148,8 +150,81 @@ $('#view-recipes').addEventListener('click', (event) => {
   }
 });
 
+// Pantry
+
+function visiblePantry() {
+  return data.pantry;
+}
+
+function renderPantry() {
+  const list = $('#pantry-list');
+  const items = visiblePantry();
+  if (items.length === 0) {
+    list.innerHTML = `<li class="empty">${data.pantry.length ? 'No matches.' : 'Your pantry list is empty.'}</li>`;
+    return;
+  }
+  list.innerHTML = items.map((item) => `
+    <li>
+      <span>${h(item.name)}</span>
+      <span class="amount">${h(formatAmount(item))}</span>
+      <span class="actions">
+        <button type="button" class="secondary" data-action="edit-pantry" data-id="${h(item.id)}">Edit</button>
+        <button type="button" class="danger" data-action="remove-pantry" data-id="${h(item.id)}">Remove</button>
+      </span>
+    </li>`).join('');
+}
+
+function resetPantryForm() {
+  const form = $('#pantry-form');
+  form.reset();
+  editingPantryId = null;
+  $('#pantry-save').textContent = 'Add';
+  form.querySelector('[data-action="cancel-pantry"]').hidden = true;
+}
+
+$('#pantry-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
+  const editing = Boolean(editingPantryId);
+  const result = editing ? updatePantryItem(data, editingPantryId, input) : addPantryItem(data, input);
+  if (!result.ok) {
+    showMessage(result.errors.join(' '), 'error');
+    return;
+  }
+  resetPantryForm();
+  save(result.data);
+  showMessage(editing ? 'Item updated.' : 'Added to the pantry.');
+  field(form, 'name').focus();
+});
+
+$('#view-pantry').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const { action, id } = button.dataset;
+  const item = data.pantry.find((entry) => entry.id === id);
+  if (action === 'edit-pantry' && item) {
+    const form = $('#pantry-form');
+    editingPantryId = id;
+    field(form, 'name').value = item.name;
+    field(form, 'amount').value = round(item.amount);
+    field(form, 'unit').value = item.unit;
+    $('#pantry-save').textContent = 'Save';
+    form.querySelector('[data-action="cancel-pantry"]').hidden = false;
+    field(form, 'amount').focus();
+  } else if (action === 'remove-pantry' && item) {
+    if (!confirm(`Remove ${item.name} from the pantry?`)) return;
+    if (editingPantryId === id) resetPantryForm();
+    save(removePantryItem(data, id));
+    showMessage('Item removed.');
+  } else if (action === 'cancel-pantry') {
+    resetPantryForm();
+  }
+});
+
 function render() {
   renderRecipes();
+  renderPantry();
 }
 
 render();

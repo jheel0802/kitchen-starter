@@ -13,6 +13,7 @@
     <h1>Kitchen</h1>
     <nav aria-label="Sections">
       <button type="button" data-view="recipes" aria-current="page">Recipes</button>
+      <button type="button" data-view="pantry">Pantry</button>
     </nav>
   </header>
 
@@ -39,6 +40,22 @@
           <button type="button" class="secondary" data-action="cancel-recipe">Cancel</button>
         </div>
       </form>
+    </section>
+
+    <section id="view-pantry" data-view-panel="pantry" hidden>
+      <h2>Pantry</h2>
+      <form id="pantry-form" class="card" novalidate>
+        <div class="fields">
+          <label>Item <input name="name" autocomplete="off"></label>
+          <label>Amount <input name="amount" inputmode="decimal"></label>
+          <label>Unit <input name="unit" placeholder="g, ml, pieces" autocomplete="off"></label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="pantry-save">Add</button>
+          <button type="button" class="secondary" data-action="cancel-pantry" hidden>Cancel</button>
+        </div>
+      </form>
+      <ul id="pantry-list" class="list"></ul>
     </section>
   </main>
 </body>

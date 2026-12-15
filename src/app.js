@@ -276,3 +276,8 @@ function render() {
 }
 
 render();
+
+// Saves the app's files so it opens without internet.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

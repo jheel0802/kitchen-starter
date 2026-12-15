@@ -4,12 +4,14 @@ import {
 } from './recipes.js';
 import { loadData, saveData } from './storage.js';
 import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
+import { searchAll } from './search.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
 let openRecipeId = null;
 let editingRecipeId = null;
 let editingPantryId = null;
+let query = '';
 
 const $ = (selector) => document.querySelector(selector);
 const field = (form, name) => form.elements.namedItem(name);
@@ -48,6 +50,7 @@ $('nav').addEventListener('click', (event) => {
 // Recipes
 
 function visibleRecipes() {
+  if (query.trim()) return searchAll(data, query).recipes;
   return data.recipes;
 }
 
@@ -153,6 +156,7 @@ $('#view-recipes').addEventListener('click', (event) => {
 // Pantry
 
 function visiblePantry() {
+  if (query.trim()) return searchAll(data, query).pantry;
   return data.pantry;
 }
 
@@ -220,6 +224,13 @@ $('#view-pantry').addEventListener('click', (event) => {
   } else if (action === 'cancel-pantry') {
     resetPantryForm();
   }
+});
+
+// Search
+
+$('#search').addEventListener('input', (event) => {
+  query = event.target.value;
+  render();
 });
 
 function render() {

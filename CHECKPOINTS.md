@@ -38,7 +38,7 @@ Change the `3` in the commands to the checkpoint you want.
    git restore --source=origin/checkpoint-3-build --staged --worktree :/
    ```
 
-   If git says `invalid source` or can't find the branch, your copy was made without "Include all branches". Run this instead of the two lines above:
+   If git says `could not resolve origin/checkpoint-3-build`, your copy was made without "Include all branches". Run this instead of the two lines above:
 
    ```
    git fetch https://github.com/jheel0802/kitchen-starter.git checkpoint-3-build

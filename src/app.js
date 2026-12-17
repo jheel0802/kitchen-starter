@@ -7,6 +7,8 @@ import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round 
 import { searchAll } from './search.js';
 import { exportData, importData } from './backup.js';
 import { getKey, setKey, clearKey, describeKey } from './settings.js';
+import { runAssistant } from './assistant.js';
+import { applyProposal, describeProposal } from './tools.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
@@ -14,6 +16,7 @@ let openRecipeId = null;
 let editingRecipeId = null;
 let editingPantryId = null;
 let query = '';
+let proposals = [];
 
 const $ = (selector) => document.querySelector(selector);
 const field = (form, name) => form.elements.namedItem(name);
@@ -291,6 +294,59 @@ $('#remove-key').addEventListener('click', () => {
   clearKey();
   renderKeyStatus();
   showMessage('Key removed.');
+});
+
+// Assistant
+
+function renderProposals() {
+  $('#proposals').innerHTML = proposals.map((proposal, index) => `
+    <div class="card proposal">
+      <h3>Check before anything changes: ${h(proposal.summary)}</h3>
+      <ul>${describeProposal(proposal).map((line) => `<li>${h(line)}</li>`).join('')}</ul>
+      <div class="form-actions">
+        <button type="button" data-action="approve" data-index="${index}">Approve</button>
+        <button type="button" class="secondary" data-action="reject" data-index="${index}">Don't change</button>
+      </div>
+    </div>`).join('');
+}
+
+$('#assistant-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const answer = $('#assistant-answer');
+  button.disabled = true;
+  answer.hidden = false;
+  answer.textContent = 'Thinking...';
+  try {
+    const result = await runAssistant({
+      text: field(form, 'text').value,
+      key: getKey(),
+      data,
+      online: navigator.onLine,
+    });
+    answer.textContent = result.text;
+    proposals = result.proposals;
+    renderProposals();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('#proposals').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const index = Number(button.dataset.index);
+  const proposal = proposals[index];
+  if (!proposal) return;
+  proposals = proposals.filter((_, i) => i !== index);
+  if (button.dataset.action === 'approve') {
+    save(applyProposal(data, proposal));
+    showMessage('Pantry updated.');
+  } else {
+    showMessage('Nothing was changed.');
+  }
+  renderProposals();
 });
 
 function render() {

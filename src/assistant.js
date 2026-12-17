@@ -22,6 +22,7 @@ const INSTRUCTIONS = [
   'If they did not say how many servings they cooked, ask them. Never guess servings.',
   'If no recipe matches, say so plainly and change nothing.',
   'cook_recipe and add_to_pantry only make a proposal. Never say the pantry has changed. Say it is ready to approve.',
+  'For nutrition questions, use lookup_food and say the numbers are per 100 g, from Open Food Facts.',
   'Keep replies short and plain.',
 ].join(' ');
 

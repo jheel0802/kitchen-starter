@@ -9,6 +9,7 @@ import { exportData, importData } from './backup.js';
 import { getKey, setKey, clearKey, describeKey } from './settings.js';
 import { runAssistant } from './assistant.js';
 import { applyProposal, describeProposal } from './tools.js';
+import { lookupFood } from './lookup.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
@@ -324,6 +325,7 @@ $('#assistant-form').addEventListener('submit', async (event) => {
       key: getKey(),
       data,
       online: navigator.onLine,
+      lookupFood,
     });
     answer.textContent = result.text;
     proposals = result.proposals;

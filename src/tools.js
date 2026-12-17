@@ -39,6 +39,15 @@ export const TOOL_DECLARATIONS = [
       required: ['name', 'amount'],
     },
   },
+  {
+    name: 'lookup_food',
+    description: 'Look up a food product in Open Food Facts and get its nutrition per 100 g, like sugar, fat, protein and calories.',
+    parameters: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'The product name, like "Nutella".' } },
+      required: ['name'],
+    },
+  },
 ];
 
 function shortRecipe(recipe) {
@@ -164,5 +173,6 @@ export async function runTool(name, args, data, helpers = {}) {
       proposal: result.proposal,
     };
   }
+  if (name === 'lookup_food' && helpers.lookupFood) return { response: await helpers.lookupFood(input.name) };
   return { response: { ok: false, message: `There is no tool called ${name}.` } };
 }

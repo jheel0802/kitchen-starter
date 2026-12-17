@@ -42,6 +42,14 @@ One search box finds recipes (by title or ingredient) and pantry items.
 - Works: I reload the page or reopen the app and my recipes and pantry are still there.
 - Works: with wifi off, the app opens and everything above still works.
 
+### 7. Assistant (Gemini)
+I tell the assistant what happened in plain words, and it proposes pantry changes for me to approve.
+- Works: "I just cooked the pesto pasta for 2" finds the recipe, works out what was used, and shows the pantry changes on an approval screen. Nothing changes until I press Approve.
+- Wrong input: "I cooked the lasagne" when there's no lasagne recipe says there's no such recipe and changes nothing.
+- Wrong input: "I cooked the pesto pasta" without a number asks how many servings, instead of guessing.
+- Wrong input: with no key in Settings, it tells me to add one. With wifi off, it says it needs the internet.
+- The key is kept in this browser only. It is never in a file, a backup or on GitHub.
+
 ## Not doing
 
 - Logins or accounts

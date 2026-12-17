@@ -17,3 +17,7 @@ Then open http://localhost:8080 in your browser. Stop it with Ctrl+C.
 ```
 npm test
 ```
+
+## The assistant
+
+The assistant uses Google Gemini. Get a free key with no billing attached at Google AI Studio, then paste it into the app's Settings screen. The key stays in your browser only. It is never saved to a file or exported.

@@ -14,6 +14,7 @@ const FILES = [
   './src/search.js',
   './src/backup.js',
   './src/storage.js',
+  './src/settings.js',
   './src/html.js',
 ];
 

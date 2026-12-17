@@ -19,6 +19,7 @@
       <button type="button" data-view="recipes" aria-current="page">Recipes</button>
       <button type="button" data-view="pantry">Pantry</button>
       <button type="button" data-view="backup">Backup</button>
+      <button type="button" data-view="settings">Settings</button>
     </nav>
     <input id="search" type="search" placeholder="Search recipes and pantry" aria-label="Search recipes and pantry" autocomplete="off">
   </header>
@@ -77,6 +78,19 @@
       <div class="card">
         <button type="button" id="clear-all" class="danger">Delete all data</button>
       </div>
+    </section>
+
+    <section id="view-settings" data-view-panel="settings" hidden>
+      <h2>Settings</h2>
+      <form id="key-form" class="card" novalidate>
+        <label>Gemini API key <input name="key" type="password" autocomplete="off" spellcheck="false"></label>
+        <p class="muted" id="key-status">No key saved.</p>
+        <div class="form-actions">
+          <button type="submit">Save key</button>
+          <button type="button" class="secondary" id="remove-key">Remove key</button>
+        </div>
+        <p class="muted">Get a free key at Google AI Studio, with no billing attached. It stays in this browser only and is never saved to a file or a backup. Don't save it on a shared computer.</p>
+      </form>
     </section>
   </main>
 </body>

@@ -6,6 +6,7 @@ import { loadData, saveData } from './storage.js';
 import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
 import { searchAll } from './search.js';
 import { exportData, importData } from './backup.js';
+import { getKey, setKey, clearKey, describeKey } from './settings.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
@@ -270,11 +271,34 @@ $('#clear-all').addEventListener('click', () => {
   showMessage('All data deleted.');
 });
 
+// Settings
+
+function renderKeyStatus() {
+  $('#key-status').textContent = describeKey(getKey());
+}
+
+$('#key-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = field(event.currentTarget, 'key');
+  const result = setKey(input.value);
+  input.value = '';
+  if (result.ok) showMessage('Key saved in this browser.');
+  else showMessage(result.error, 'error');
+  renderKeyStatus();
+});
+
+$('#remove-key').addEventListener('click', () => {
+  clearKey();
+  renderKeyStatus();
+  showMessage('Key removed.');
+});
+
 function render() {
   renderRecipes();
   renderPantry();
 }
 
+renderKeyStatus();
 render();
 
 // Saves the app's files so it opens without internet.

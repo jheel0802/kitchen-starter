@@ -18,6 +18,7 @@ const FILES = [
   './src/assistant.js',
   './src/tools.js',
   './src/lookup.js',
+  './src/photo.js',
   './src/html.js',
 ];
 

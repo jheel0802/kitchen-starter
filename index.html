@@ -72,11 +72,14 @@
         <label>Tell the assistant what happened
           <textarea name="text" rows="3" placeholder="I just cooked the pesto pasta for 2"></textarea>
         </label>
+        <label>Or add a photo of your pantry or fridge
+          <input type="file" name="photo" accept="image/*" capture="environment">
+        </label>
         <div class="form-actions"><button type="submit">Send</button></div>
       </form>
       <p id="assistant-answer" class="card" hidden></p>
       <div id="proposals"></div>
-      <p class="muted">Gemini sees what you type here and the names of the recipes and pantry items it looks up. Use sample data. Nothing changes until you approve it.</p>
+      <p class="muted">Gemini sees what you type here, any photo you add, and the names of the recipes and pantry items it looks up. Use sample data, and photos with nothing personal in them. Nothing changes until you approve it.</p>
     </section>
 
     <section id="view-backup" data-view-panel="backup" hidden>

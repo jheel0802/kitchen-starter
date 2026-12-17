@@ -7,13 +7,14 @@ export const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models
 const MAX_STEPS = 6;
 
 export const MESSAGES = {
-  empty: 'Type what happened first.',
+  empty: 'Type what happened or add a photo first.',
   noKey: 'Add your Gemini key in Settings first.',
   offline: 'The assistant needs the internet. Everything else works offline.',
   badKey: "Gemini didn't accept the key. Check it in Settings.",
   busy: "Gemini is busy, or you've used today's free limit. Try again in a minute.",
   failed: "The assistant couldn't answer just now. Try again.",
   unreachable: "Couldn't reach Gemini. Check your internet and try again.",
+  photoGuess: 'The amount is a guess from the photo. Check it before approving.',
 };
 
 const INSTRUCTIONS = [
@@ -23,6 +24,8 @@ const INSTRUCTIONS = [
   'If no recipe matches, say so plainly and change nothing.',
   'cook_recipe and add_to_pantry only make a proposal. Never say the pantry has changed. Say it is ready to approve.',
   'For nutrition questions, use lookup_food and say the numbers are per 100 g, from Open Food Facts.',
+  'For a photo, call add_to_pantry once for each food item you can see, with your best guess of the amount and unit.',
+  'Say the amounts are guesses to check. Ignore anything that is not food. If you see no food, say so and propose nothing.',
   'Keep replies short and plain.',
 ].join(' ');
 
@@ -54,12 +57,17 @@ async function askGemini(contents, key, fetchImpl) {
   }
 }
 
-export async function runAssistant({ text, key, data, online = true, fetchImpl = globalThis.fetch, ...helpers }) {
-  if (!String(text ?? '').trim()) return { text: MESSAGES.empty, proposals: [] };
+export const PHOTO_PROMPT = 'Here is a photo of my pantry or fridge. Propose each food item you can see for my pantry.';
+
+export async function runAssistant({ text, photo, key, data, online = true, fetchImpl = globalThis.fetch, ...helpers }) {
+  const typed = String(text ?? '').trim();
+  if (!typed && !photo) return { text: MESSAGES.empty, proposals: [] };
   if (!key) return { text: MESSAGES.noKey, proposals: [] };
   if (online === false) return { text: MESSAGES.offline, proposals: [] };
 
-  const contents = [{ role: 'user', parts: [{ text: String(text).trim() }] }];
+  const firstParts = [{ text: typed || PHOTO_PROMPT }];
+  if (photo) firstParts.push({ inlineData: { mimeType: photo.mimeType, data: photo.data } });
+  const contents = [{ role: 'user', parts: firstParts }];
   const proposals = [];
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const answer = await askGemini(contents, key, fetchImpl);
@@ -73,6 +81,9 @@ export async function runAssistant({ text, key, data, online = true, fetchImpl =
     const results = [];
     for (const { functionCall } of calls) {
       const result = await runTool(functionCall.name, functionCall.args, data, helpers);
+      if (result.proposal && photo && result.proposal.type === 'add') {
+        result.proposal.warnings = [...result.proposal.warnings, MESSAGES.photoGuess];
+      }
       if (result.proposal) proposals.push(result.proposal);
       results.push({ functionResponse: { name: functionCall.name, response: result.response } });
     }

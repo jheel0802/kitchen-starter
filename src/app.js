@@ -10,6 +10,7 @@ import { getKey, setKey, clearKey, describeKey } from './settings.js';
 import { runAssistant } from './assistant.js';
 import { applyProposal, describeProposal } from './tools.js';
 import { lookupFood } from './lookup.js';
+import { shrinkPhoto } from './photo.js';
 import { escapeHtml as h } from './html.js';
 
 let data = loadData();
@@ -320,8 +321,15 @@ $('#assistant-form').addEventListener('submit', async (event) => {
   answer.hidden = false;
   answer.textContent = 'Thinking...';
   try {
+    const picked = field(form, 'photo').files[0];
+    const photo = picked ? await shrinkPhoto(picked) : null;
+    if (picked && !photo) {
+      answer.textContent = "That photo couldn't be read. Try another one.";
+      return;
+    }
     const result = await runAssistant({
       text: field(form, 'text').value,
+      photo,
       key: getKey(),
       data,
       online: navigator.onLine,
@@ -330,6 +338,7 @@ $('#assistant-form').addEventListener('submit', async (event) => {
     answer.textContent = result.text;
     proposals = result.proposals;
     renderProposals();
+    field(form, 'photo').value = '';
   } finally {
     button.disabled = false;
   }

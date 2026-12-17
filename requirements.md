@@ -50,6 +50,9 @@ I tell the assistant what happened in plain words, and it proposes pantry change
 - Wrong input: with no key in Settings, it tells me to add one. With wifi off, it says it needs the internet.
 - The key is kept in this browser only. It is never in a file, a backup or on GitHub.
 - Works: "How much sugar is in Nutella?" looks the food up in Open Food Facts. The app's own code calls Open Food Facts, not Gemini.
+- Works: a photo of a pantry shelf ends in one proposal for each food item, each marked as a guess to check. Nothing changes until I approve it.
+- Wrong input: a photo with no food in it says so and changes nothing.
+- The photo is made smaller before it's sent, and it's never saved in the app or in a backup.
 
 ## Not doing
 

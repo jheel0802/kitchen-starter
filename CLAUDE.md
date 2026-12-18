@@ -12,3 +12,5 @@ This is a small app for my recipes, pantry list and shopping list. I'm not a dev
 8. Messages the app shows are short and plain, with no technical details.
 9. Keep files small: one file per job in src/.
 10. If you're not sure what I want, ask me one question at a time.
+11. Commit straight to main. Don't make branches.
+12. Don't run browser checks or install Playwright. I'll try the app myself.

@@ -7,7 +7,7 @@ const UNITS = [
 ];
 
 export function emptyData() {
-  return { version: 1, recipes: [], pantry: [] };
+  return { version: 1, recipes: [], pantry: [], shopping: [] };
 }
 
 export function newId() {

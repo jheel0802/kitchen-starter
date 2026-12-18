@@ -9,7 +9,9 @@ export function loadData(storage = globalThis.localStorage) {
     if (!text) return emptyData();
     const parsed = JSON.parse(text);
     if (!Array.isArray(parsed.recipes) || !Array.isArray(parsed.pantry)) return emptyData();
-    return { ...emptyData(), ...parsed };
+    const data = { ...emptyData(), ...parsed };
+    if (!Array.isArray(data.shopping)) data.shopping = [];
+    return data;
   } catch {
     return emptyData();
   }

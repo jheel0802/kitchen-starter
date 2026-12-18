@@ -10,6 +10,7 @@ export function exportData(data, now = new Date()) {
     exportedAt: now.toISOString(),
     recipes: data.recipes,
     pantry: data.pantry,
+    shopping: data.shopping ?? [],
   }, null, 2);
 }
 
@@ -26,6 +27,14 @@ function findProblem(parsed) {
     if (!item || typeof item.id !== 'string' || typeof item.name !== 'string'
       || typeof item.amount !== 'number' || !(item.amount >= 0)) {
       return `bad pantry item ${JSON.stringify(item)}`;
+    }
+  }
+  // Backups made before the shopping list existed have none, which is fine.
+  if (parsed.shopping !== undefined && !Array.isArray(parsed.shopping)) return 'shopping is not a list';
+  for (const item of parsed.shopping ?? []) {
+    if (!item || typeof item.id !== 'string' || typeof item.name !== 'string' || !item.name.trim()
+      || !(item.amount === null || (typeof item.amount === 'number' && item.amount > 0))) {
+      return `bad shopping item ${JSON.stringify(item)}`;
     }
   }
   return null;
@@ -63,6 +72,11 @@ export function importData(text) {
   if (problem) return { ok: false, error: FRIENDLY_ERROR };
   return {
     ok: true,
-    data: { ...emptyData(), recipes: parsed.recipes.map(cleanRecipe), pantry: parsed.pantry.map(cleanItem) },
+    data: {
+      ...emptyData(),
+      recipes: parsed.recipes.map(cleanRecipe),
+      pantry: parsed.pantry.map(cleanItem),
+      shopping: (parsed.shopping ?? []).map(cleanItem),
+    },
   };
 }

@@ -1,4 +1,4 @@
-// Tests for must-have 7 in requirements.md: what the assistant's tools may do.
+// Tests for must-have 8 in requirements.md: what the assistant's tools may do.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findRecipe, planCooking, planAdd, applyProposal, describeProposal, runTool } from '../src/tools.js';
@@ -85,6 +85,14 @@ test('adding to the pantry checks the amount and merges with what you have', () 
   const { proposal } = planAdd(data, { name: 'pasta', amount: 250, unit: 'g' });
   assert.deepEqual(describeProposal(proposal), ['pasta: add 250 g']);
   assert.equal(applyProposal(data, proposal).pantry[0].amount, 750);
+});
+
+test('approving a change leaves the shopping list as it was', () => {
+  const withShopping = { ...data, shopping: [{ id: 's1', name: 'milk', amount: 1, unit: 'l' }] };
+  const { proposal } = planAdd(withShopping, { name: 'pasta', amount: 250, unit: 'g' });
+  assert.deepEqual(applyProposal(withShopping, proposal).shopping, withShopping.shopping);
+  const cook = planCooking(withShopping, 'r1', 2).proposal;
+  assert.deepEqual(applyProposal(withShopping, cook).shopping, withShopping.shopping);
 });
 
 test('an unknown tool is refused', async () => {

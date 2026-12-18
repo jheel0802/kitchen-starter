@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kitchen</title>
-  <meta name="description" content="Recipes and a pantry list that stay on your device.">
+  <meta name="description" content="Recipes, a pantry list and a shopping list that stay on your device.">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#2f6b4f">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -18,6 +18,7 @@
     <nav aria-label="Sections">
       <button type="button" data-view="recipes" aria-current="page">Recipes</button>
       <button type="button" data-view="pantry">Pantry</button>
+      <button type="button" data-view="shopping">Shopping</button>
       <button type="button" data-view="assistant">Assistant</button>
       <button type="button" data-view="backup">Backup</button>
       <button type="button" data-view="settings">Settings</button>
@@ -66,6 +67,22 @@
       <ul id="pantry-list" class="list"></ul>
     </section>
 
+    <section id="view-shopping" data-view-panel="shopping" hidden>
+      <h2>Shopping list</h2>
+      <form id="shopping-form" class="card" novalidate>
+        <div class="fields">
+          <label>Item <input name="name" autocomplete="off"></label>
+          <label>Amount <input name="amount" inputmode="decimal" placeholder="optional"></label>
+          <label>Unit <input name="unit" placeholder="g, l, pieces" autocomplete="off"></label>
+        </div>
+        <div class="form-actions">
+          <button type="submit">Add</button>
+        </div>
+      </form>
+      <p class="muted">Tick an item when you've bought it. It moves to your pantry.</p>
+      <ul id="shopping-list" class="list"></ul>
+    </section>
+
     <section id="view-assistant" data-view-panel="assistant" hidden>
       <h2>Assistant</h2>
       <form id="assistant-form" class="card" novalidate>
@@ -85,7 +102,7 @@
     <section id="view-backup" data-view-panel="backup" hidden>
       <h2>Backup</h2>
       <div class="card">
-        <p>Save a copy of your recipes and pantry as a file. Do this before installing any update.</p>
+        <p>Save a copy of your recipes, pantry and shopping list as a file. Do this before installing any update.</p>
         <button type="button" id="export">Export backup</button>
       </div>
       <div class="card">

@@ -14,17 +14,23 @@ function fakeStorage() {
 
 test('saved data comes back after a reload', () => {
   const storage = fakeStorage();
-  const data = { version: 1, recipes: [{ id: 'r1', title: 'Soup', servings: 2, ingredients: [], steps: '' }], pantry: [] };
+  const data = { version: 1, recipes: [{ id: 'r1', title: 'Soup', servings: 2, ingredients: [], steps: '' }], pantry: [], shopping: [] };
   saveData(data, storage);
   assert.deepEqual(loadData(storage), data);
 });
 
 test('a first visit starts empty', () => {
-  assert.deepEqual(loadData(fakeStorage()), { version: 1, recipes: [], pantry: [] });
+  assert.deepEqual(loadData(fakeStorage()), { version: 1, recipes: [], pantry: [], shopping: [] });
+});
+
+test('data saved before the shopping list existed gets an empty one', () => {
+  const storage = fakeStorage();
+  storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, recipes: [], pantry: [] }));
+  assert.deepEqual(loadData(storage).shopping, []);
 });
 
 test('broken saved data starts empty instead of crashing', () => {
   const storage = fakeStorage();
   storage.setItem(STORAGE_KEY, '{not json');
-  assert.deepEqual(loadData(storage), { version: 1, recipes: [], pantry: [] });
+  assert.deepEqual(loadData(storage), { version: 1, recipes: [], pantry: [], shopping: [] });
 });

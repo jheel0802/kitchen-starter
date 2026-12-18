@@ -1,4 +1,4 @@
-// Tests for must-have 5 in requirements.md: export and import.
+// Tests for must-have 5 in requirements.md: export and import (with the shopping list from must-have 8).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exportData, importData } from '../src/backup.js';
@@ -10,13 +10,21 @@ const data = {
     ingredients: [{ name: 'pasta', amount: 200, unit: 'g' }], steps: 'Boil.',
   }],
   pantry: [{ id: 'p1', name: 'pasta', amount: 500, unit: 'g' }],
+  shopping: [{ id: 's1', name: 'milk', amount: 1, unit: 'l' }],
 };
 
-test('export then import gives back the same recipes and pantry', () => {
+test('export then import gives back the same recipes, pantry and shopping list', () => {
   const result = importData(exportData(data));
   assert.equal(result.ok, true);
   assert.deepEqual(result.data.recipes, data.recipes);
   assert.deepEqual(result.data.pantry, data.pantry);
+  assert.deepEqual(result.data.shopping, data.shopping);
+});
+
+test('a backup made before the shopping list existed still imports', () => {
+  const result = importData(JSON.stringify({ app: 'kitchen', version: 1, recipes: [], pantry: [] }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data.shopping, []);
 });
 
 test('a damaged file is refused', () => {
@@ -40,7 +48,7 @@ test('a refused file gets a plain message with no technical details', () => {
   }
 });
 
-test('a backup holds only recipes and pantry, nothing else', () => {
+test('a backup holds only recipes, pantry and the shopping list, nothing else', () => {
   const parsed = JSON.parse(exportData({ ...data, somethingElse: 'secret' }));
-  assert.deepEqual(Object.keys(parsed).sort(), ['app', 'exportedAt', 'pantry', 'recipes', 'version']);
+  assert.deepEqual(Object.keys(parsed).sort(), ['app', 'exportedAt', 'pantry', 'recipes', 'shopping', 'version']);
 });

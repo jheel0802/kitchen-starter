@@ -1,4 +1,4 @@
-// Tests for must-have 7 in requirements.md: food lookup with Open Food Facts.
+// Tests for must-have 8 in requirements.md: food lookup with Open Food Facts.
 // Open Food Facts is never called here. A pretend answer is used instead.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

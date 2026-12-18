@@ -11,6 +11,7 @@ const FILES = [
   './src/app.js',
   './src/recipes.js',
   './src/pantry.js',
+  './src/shopping.js',
   './src/search.js',
   './src/backup.js',
   './src/storage.js',

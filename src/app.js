@@ -4,6 +4,7 @@ import {
 } from './recipes.js';
 import { loadData, saveData } from './storage.js';
 import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
+import { addShoppingItem, removeShoppingItem, tickOff, formatShopping } from './shopping.js';
 import { searchAll } from './search.js';
 import { exportData, importData } from './backup.js';
 import { getKey, setKey, clearKey, describeKey } from './settings.js';
@@ -233,6 +234,66 @@ $('#view-pantry').addEventListener('click', (event) => {
   }
 });
 
+// Shopping list
+
+function renderShopping() {
+  const list = $('#shopping-list');
+  const items = data.shopping ?? [];
+  if (items.length === 0) {
+    list.innerHTML = '<li class="empty">Your shopping list is empty.</li>';
+    return;
+  }
+  list.innerHTML = items.map((item) => `
+    <li>
+      <label class="tick">
+        <input type="checkbox" data-action="tick-shopping" data-id="${h(item.id)}">
+        <span>${h(item.name)}</span>
+      </label>
+      <span class="amount">${h(formatShopping(item))}</span>
+      <span class="actions">
+        <button type="button" class="danger" data-action="remove-shopping" data-id="${h(item.id)}">Remove</button>
+      </span>
+    </li>`).join('');
+}
+
+$('#shopping-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
+  const result = addShoppingItem(data, input);
+  if (!result.ok) {
+    showMessage(result.errors.join(' '), 'error');
+    return;
+  }
+  form.reset();
+  save(result.data);
+  showMessage('Added to the shopping list.');
+  field(form, 'name').focus();
+});
+
+$('#view-shopping').addEventListener('change', (event) => {
+  const box = event.target.closest('[data-action="tick-shopping"]');
+  if (!box) return;
+  const item = (data.shopping ?? []).find((entry) => entry.id === box.dataset.id);
+  const result = tickOff(data, box.dataset.id);
+  if (!result.ok) {
+    showMessage(result.errors.join(' '), 'error');
+    render();
+    return;
+  }
+  save(result.data);
+  showMessage(`${item.name} moved to the pantry.`);
+});
+
+$('#view-shopping').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action="remove-shopping"]');
+  if (!button) return;
+  const item = (data.shopping ?? []).find((entry) => entry.id === button.dataset.id);
+  if (!item || !confirm(`Remove ${item.name} from the shopping list?`)) return;
+  save(removeShoppingItem(data, item.id));
+  showMessage('Item removed.');
+});
+
 // Search
 
 $('#search').addEventListener('input', (event) => {
@@ -262,15 +323,15 @@ $('#import').addEventListener('change', async (event) => {
     showMessage(result.error, 'error');
     return;
   }
-  const { recipes, pantry } = result.data;
-  if (!confirm(`Replace everything in the app with this backup (${recipes.length} recipes, ${pantry.length} pantry items)?`)) return;
+  const { recipes, pantry, shopping } = result.data;
+  if (!confirm(`Replace everything in the app with this backup (${recipes.length} recipes, ${pantry.length} pantry items, ${shopping.length} shopping items)?`)) return;
   openRecipeId = null;
   save(result.data);
   showMessage('Backup imported.');
 });
 
 $('#clear-all').addEventListener('click', () => {
-  if (!confirm('Delete all recipes and pantry items? Export a backup first if you might want them back.')) return;
+  if (!confirm('Delete all recipes, pantry items and shopping items? Export a backup first if you might want them back.')) return;
   openRecipeId = null;
   save(emptyData());
   showMessage('All data deleted.');
@@ -363,6 +424,7 @@ $('#proposals').addEventListener('click', (event) => {
 function render() {
   renderRecipes();
   renderPantry();
+  renderShopping();
 }
 
 renderKeyStatus();

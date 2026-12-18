@@ -1,4 +1,4 @@
-// Tests for must-have 7 in requirements.md: the Gemini key stays in this browser only.
+// Tests for must-have 8 in requirements.md: the Gemini key stays in this browser only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getKey, setKey, clearKey, describeKey, KEY_NAME } from '../src/settings.js';

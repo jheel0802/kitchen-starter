@@ -1,4 +1,4 @@
-// Tests for must-have 7 in requirements.md: the Gemini assistant.
+// Tests for must-have 8 in requirements.md: the Gemini assistant.
 // Gemini is never called here. A pretend Gemini gives fixed answers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

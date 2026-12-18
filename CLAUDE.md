@@ -1,6 +1,6 @@
 # Kitchen app: rules for Claude
 
-This is a small app for my recipes and pantry list. I'm not a developer, so explain every plan in plain language before you change anything.
+This is a small app for my recipes, pantry list and shopping list. I'm not a developer, so explain every plan in plain language before you change anything.
 
 1. Read requirements.md before planning. Build only what's in it. New ideas go on its Later list, not into the code.
 2. Plain HTML, CSS and JavaScript only. No frameworks, no build step, and no new packages unless I agree to a reason.

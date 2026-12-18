@@ -1,5 +1,7 @@
 # Kitchen app requirements
 
+Setup: a web app hosted on GitHub Pages, opened from an icon on my phone's home screen. All data is stored in the browser only, with no accounts or server.
+
 ## Goal
 
 Keep my recipes, what's in my pantry and what I need to buy in one place on my phone, so I can see what I can cook and what I'm running low on.

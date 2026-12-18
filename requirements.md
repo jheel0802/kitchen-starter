@@ -2,7 +2,7 @@
 
 ## Goal
 
-Keep my recipes and what's in my pantry in one place on my phone, so I can see what I can cook and what I'm running low on.
+Keep my recipes, what's in my pantry and what I need to buy in one place on my phone, so I can see what I can cook and what I'm running low on.
 
 ## Who uses it
 
@@ -42,6 +42,12 @@ One search box finds recipes (by title or ingredient) and pantry items.
 - Works: I reload the page or reopen the app and my recipes and pantry are still there.
 - Works: with wifi off, the app opens and everything above still works.
 
+### 7. Shopping list
+Each item has a name and an optional amount and unit. I add items myself.
+- Works: I add "milk", 1, "l". It shows on my shopping list as "milk 1 l".
+- Works: I tick milk off. It leaves the shopping list and my pantry milk goes up by 1 l.
+- Wrong input: an item with no name shows "Add an item name." and nothing is saved.
+
 ## Not doing
 
 - Logins or accounts
@@ -53,7 +59,8 @@ One search box finds recipes (by title or ingredient) and pantry items.
 
 ## Later
 
-- Shopping list from what's running low
+- Fill the shopping list by itself from what's running low
+- Convert units between the shopping list and the pantry (like 1 l and 1000 ml)
 - Photos for recipes
 - Nutrition for each recipe
 - Dark mode

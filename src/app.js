@@ -1,345 +1,211 @@
-// Kitchen app: connects the page to the data functions in this folder.
-import {
-  emptyData, addRecipe, updateRecipe, deleteRecipe, parseIngredients, formatIngredient,
-} from './recipes.js';
-import { loadData, saveData } from './storage.js';
-import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
-import { addShoppingItem, removeShoppingItem, tickOff, formatShopping } from './shopping.js';
-import { searchAll } from './search.js';
-import { exportData, importData } from './backup.js';
-import { escapeHtml as h } from './html.js';
+// Connects the page to the store. The rules live in store.js and collection.js.
+import { createStore } from './store.js';
+import { showItemList } from './item-list.js';
 
-let data = loadData();
-let openRecipeId = null;
-let editingRecipeId = null;
-let editingPantryId = null;
-let query = '';
+const store = createStore(window.localStorage);
+const $ = (id) => document.getElementById(id);
 
-const $ = (selector) => document.querySelector(selector);
-const field = (form, name) => form.elements.namedItem(name);
+// ---- Tabs ----
+let currentTab = 'recipes';
+const tabButtons = document.querySelectorAll('[data-tab]');
 
-function save(next) {
-  data = next;
-  saveData(data);
-  render();
-}
-
-function showMessage(text, kind = 'info') {
-  const box = $('#message');
-  box.textContent = text;
-  box.className = kind;
-  box.hidden = !text;
-}
-
-// Sections
-
-function showView(name) {
-  for (const panel of document.querySelectorAll('[data-view-panel]')) {
-    panel.hidden = panel.dataset.viewPanel !== name;
+function showTab(name) {
+  currentTab = name;
+  for (const b of tabButtons) {
+    if (b.dataset.tab === name) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   }
-  for (const button of document.querySelectorAll('[data-view]')) {
-    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-  showMessage('');
+  for (const panel of document.querySelectorAll('.tab')) panel.hidden = panel.id !== name;
 }
 
-$('nav').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-view]');
-  if (button) showView(button.dataset.view);
-});
+for (const b of tabButtons) {
+  b.addEventListener('click', () => {
+    $('search').value = '';
+    showSearch();
+    showTab(b.dataset.tab);
+  });
+}
 
-// Recipes
+// ---- Recipes ----
+const recipeForm = $('recipe-form');
+const RECIPE_FIELDS = ['title', 'servings', 'ingredients', 'steps'];
+let editingRecipe = null;
 
-function visibleRecipes() {
-  if (query.trim()) return searchAll(data, query).recipes;
-  return data.recipes;
+function showRecipeError(text) {
+  $('recipe-error').textContent = text ?? '';
+  $('recipe-error').hidden = !text;
+}
+
+function stopEditingRecipe() {
+  editingRecipe = null;
+  recipeForm.reset();
+  $('recipe-save').textContent = 'Add recipe';
+  $('recipe-cancel').hidden = true;
+  showRecipeError('');
+}
+
+function editRecipe(recipe) {
+  editingRecipe = recipe.id;
+  for (const field of RECIPE_FIELDS) recipeForm.elements[field].value = recipe[field] ?? '';
+  $('recipe-save').textContent = 'Save recipe';
+  $('recipe-cancel').hidden = false;
+  showRecipeError('');
+  recipeForm.elements.title.focus();
+}
+
+function smallButton(label, onClick, className) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  if (className) b.className = className;
+  b.addEventListener('click', onClick);
+  return b;
 }
 
 function renderRecipes() {
-  const list = $('#recipe-list');
-  const recipes = visibleRecipes();
-  if (recipes.length === 0) {
-    list.innerHTML = `<li class="empty">${data.recipes.length ? 'No matches.' : 'No recipes yet. Add your first one.'}</li>`;
-  } else {
-    list.innerHTML = recipes.map((recipe) => `
-      <li>
-        <button type="button" class="link" data-action="open-recipe" data-id="${h(recipe.id)}">${h(recipe.title)}</button>
-        <span class="muted">${h(recipe.servings)} servings</span>
-      </li>`).join('');
-  }
-
-  const recipe = data.recipes.find((entry) => entry.id === openRecipeId);
-  const detail = $('#recipe-detail');
-  detail.hidden = !recipe;
-  if (!recipe) return;
-  const ingredients = recipe.ingredients.map((ingredient) => `<li>${h(formatIngredient(ingredient))}</li>`).join('');
-  detail.innerHTML = `
-    <h3>${h(recipe.title)}</h3>
-    <p class="muted">${h(recipe.servings)} servings</p>
-    <ul>${ingredients || '<li class="muted">No ingredients yet</li>'}</ul>
-    ${recipe.steps ? `<p class="steps">${h(recipe.steps)}</p>` : ''}
-    <div class="form-actions">
-      <button type="button" data-action="edit-recipe" data-id="${h(recipe.id)}">Edit</button>
-      <button type="button" class="danger" data-action="delete-recipe" data-id="${h(recipe.id)}">Delete</button>
-      <button type="button" class="secondary" data-action="close-recipe">Close</button>
-    </div>`;
+  const all = store.recipes.list();
+  $('recipe-list').replaceChildren(...all.map((recipe) => {
+    const li = document.createElement('li');
+    const text = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = recipe.title;
+    text.append(title);
+    if (recipe.servings) text.append(` · serves ${recipe.servings}`);
+    for (const field of ['ingredients', 'steps']) {
+      if (!recipe[field]) continue;
+      const p = document.createElement('p');
+      p.className = 'detail';
+      p.textContent = recipe[field];
+      text.append(p);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(
+      smallButton('Edit', () => editRecipe(recipe), 'secondary'),
+      smallButton('Delete', () => {
+        const result = store.recipes.remove(recipe.id, (question) => window.confirm(question));
+        if (result.ok && editingRecipe === recipe.id) stopEditingRecipe();
+        renderRecipes();
+      }, 'danger'),
+    );
+    li.append(text, actions);
+    return li;
+  }));
+  $('recipe-empty').hidden = all.length > 0;
 }
 
-function openRecipeForm(recipe) {
-  const form = $('#recipe-form');
-  editingRecipeId = recipe?.id ?? null;
-  openRecipeId = null;
-  $('#recipe-form-title').textContent = recipe ? 'Edit recipe' : 'Add recipe';
-  field(form, 'title').value = recipe?.title ?? '';
-  field(form, 'servings').value = recipe?.servings ?? 2;
-  field(form, 'ingredients').value = recipe ? recipe.ingredients.map(formatIngredient).join('\n') : '';
-  field(form, 'steps').value = recipe?.steps ?? '';
-  form.hidden = false;
-  render();
-  field(form, 'title').focus();
-}
-
-function closeRecipeForm() {
-  const form = $('#recipe-form');
-  form.hidden = true;
-  form.reset();
-  editingRecipeId = null;
-}
-
-$('#add-recipe').addEventListener('click', () => openRecipeForm(null));
-
-$('#recipe-form').addEventListener('submit', (event) => {
+recipeForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const form = event.currentTarget;
-  const input = {
-    title: field(form, 'title').value,
-    servings: field(form, 'servings').value,
-    ingredients: parseIngredients(field(form, 'ingredients').value),
-    steps: field(form, 'steps').value,
-  };
-  const result = editingRecipeId ? updateRecipe(data, editingRecipeId, input) : addRecipe(data, input);
+  const recipe = Object.fromEntries(RECIPE_FIELDS.map((f) => [f, recipeForm.elements[f].value]));
+  const result = editingRecipe ? store.recipes.update(editingRecipe, recipe) : store.recipes.add(recipe);
   if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
+    showRecipeError(result.error);
     return;
   }
-  closeRecipeForm();
-  openRecipeId = result.id;
-  save(result.data);
-  showMessage('Recipe saved.');
-});
-
-$('#view-recipes').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const { action, id } = button.dataset;
-  const recipe = data.recipes.find((entry) => entry.id === id);
-  if (action === 'open-recipe') {
-    closeRecipeForm();
-    openRecipeId = id;
-    render();
-  } else if (action === 'close-recipe') {
-    openRecipeId = null;
-    render();
-  } else if (action === 'edit-recipe' && recipe) {
-    openRecipeForm(recipe);
-  } else if (action === 'delete-recipe' && recipe) {
-    if (!confirm(`Delete "${recipe.title}"? This can't be undone.`)) return;
-    openRecipeId = null;
-    save(deleteRecipe(data, id));
-    showMessage('Recipe deleted.');
-  } else if (action === 'cancel-recipe') {
-    closeRecipeForm();
-    render();
-    showMessage('');
-  }
-});
-
-// Pantry
-
-function visiblePantry() {
-  if (query.trim()) return searchAll(data, query).pantry;
-  return data.pantry;
-}
-
-function renderPantry() {
-  const list = $('#pantry-list');
-  const items = visiblePantry();
-  if (items.length === 0) {
-    list.innerHTML = `<li class="empty">${data.pantry.length ? 'No matches.' : 'Your pantry list is empty.'}</li>`;
-    return;
-  }
-  list.innerHTML = items.map((item) => `
-    <li>
-      <span>${h(item.name)}</span>
-      <span class="amount">${h(formatAmount(item))}</span>
-      <span class="actions">
-        <button type="button" class="secondary" data-action="edit-pantry" data-id="${h(item.id)}">Edit</button>
-        <button type="button" class="danger" data-action="remove-pantry" data-id="${h(item.id)}">Remove</button>
-      </span>
-    </li>`).join('');
-}
-
-function resetPantryForm() {
-  const form = $('#pantry-form');
-  form.reset();
-  editingPantryId = null;
-  $('#pantry-save').textContent = 'Add';
-  form.querySelector('[data-action="cancel-pantry"]').hidden = true;
-}
-
-$('#pantry-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
-  const editing = Boolean(editingPantryId);
-  const result = editing ? updatePantryItem(data, editingPantryId, input) : addPantryItem(data, input);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    return;
-  }
-  resetPantryForm();
-  save(result.data);
-  showMessage(editing ? 'Item updated.' : 'Added to the pantry.');
-  field(form, 'name').focus();
-});
-
-$('#view-pantry').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const { action, id } = button.dataset;
-  const item = data.pantry.find((entry) => entry.id === id);
-  if (action === 'edit-pantry' && item) {
-    const form = $('#pantry-form');
-    editingPantryId = id;
-    field(form, 'name').value = item.name;
-    field(form, 'amount').value = round(item.amount);
-    field(form, 'unit').value = item.unit;
-    $('#pantry-save').textContent = 'Save';
-    form.querySelector('[data-action="cancel-pantry"]').hidden = false;
-    field(form, 'amount').focus();
-  } else if (action === 'remove-pantry' && item) {
-    if (!confirm(`Remove ${item.name} from the pantry?`)) return;
-    if (editingPantryId === id) resetPantryForm();
-    save(removePantryItem(data, id));
-    showMessage('Item removed.');
-  } else if (action === 'cancel-pantry') {
-    resetPantryForm();
-  }
-});
-
-// Shopping list
-
-function renderShopping() {
-  const list = $('#shopping-list');
-  const items = data.shopping ?? [];
-  if (items.length === 0) {
-    list.innerHTML = '<li class="empty">Your shopping list is empty.</li>';
-    return;
-  }
-  list.innerHTML = items.map((item) => `
-    <li>
-      <label class="tick">
-        <input type="checkbox" data-action="tick-shopping" data-id="${h(item.id)}">
-        <span>${h(item.name)}</span>
-      </label>
-      <span class="amount">${h(formatShopping(item))}</span>
-      <span class="actions">
-        <button type="button" class="danger" data-action="remove-shopping" data-id="${h(item.id)}">Remove</button>
-      </span>
-    </li>`).join('');
-}
-
-$('#shopping-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
-  const result = addShoppingItem(data, input);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    return;
-  }
-  form.reset();
-  save(result.data);
-  showMessage('Added to the shopping list.');
-  field(form, 'name').focus();
-});
-
-$('#view-shopping').addEventListener('change', (event) => {
-  const box = event.target.closest('[data-action="tick-shopping"]');
-  if (!box) return;
-  const item = (data.shopping ?? []).find((entry) => entry.id === box.dataset.id);
-  const result = tickOff(data, box.dataset.id);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    render();
-    return;
-  }
-  save(result.data);
-  showMessage(`${item.name} moved to the pantry.`);
-});
-
-$('#view-shopping').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action="remove-shopping"]');
-  if (!button) return;
-  const item = (data.shopping ?? []).find((entry) => entry.id === button.dataset.id);
-  if (!item || !confirm(`Remove ${item.name} from the shopping list?`)) return;
-  save(removeShoppingItem(data, item.id));
-  showMessage('Item removed.');
-});
-
-// Search
-
-$('#search').addEventListener('input', (event) => {
-  query = event.target.value;
-  render();
-});
-
-// Backup
-
-$('#export').addEventListener('click', () => {
-  const blob = new Blob([exportData(data)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `kitchen-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  showMessage('Backup saved to your downloads.');
-});
-
-$('#import').addEventListener('change', async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const text = await file.text();
-  event.target.value = '';
-  const result = importData(text);
-  if (!result.ok) {
-    showMessage(result.error, 'error');
-    return;
-  }
-  const { recipes, pantry, shopping } = result.data;
-  if (!confirm(`Replace everything in the app with this backup (${recipes.length} recipes, ${pantry.length} pantry items, ${shopping.length} shopping items)?`)) return;
-  openRecipeId = null;
-  save(result.data);
-  showMessage('Backup imported.');
-});
-
-$('#clear-all').addEventListener('click', () => {
-  if (!confirm('Delete all recipes, pantry items and shopping items? Export a backup first if you might want them back.')) return;
-  openRecipeId = null;
-  save(emptyData());
-  showMessage('All data deleted.');
-});
-
-function render() {
+  stopEditingRecipe();
   renderRecipes();
-  renderPantry();
-  renderShopping();
+});
+
+$('recipe-cancel').addEventListener('click', stopEditingRecipe);
+
+// ---- Pantry and shopping list ----
+const pantryList = showItemList($('pantry-list'), store.pantry, { listName: 'pantry list' });
+showItemList($('shopping-list'), store.shopping, {
+  listName: 'shopping list',
+  extra: { label: 'Bought', run: (item) => store.moveToPantry(item.id, (question) => window.confirm(question)) },
+  onChange: () => pantryList.render(),
+});
+
+// ---- Copy list ----
+function showCopyMessage(text, isError = false) {
+  const box = $('copy-message');
+  box.textContent = text;
+  box.className = isError ? 'error' : 'muted';
+  box.hidden = !text;
 }
 
-render();
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers: copy from a hidden text box instead.
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.append(box);
+    box.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    box.remove();
+    return copied;
+  }
+}
 
-// Saves the app's files so it opens without internet.
+$('copy-list').addEventListener('click', async () => {
+  const result = store.shoppingListText();
+  if (!result.ok) return showCopyMessage(result.error, true);
+  if (await copyText(result.text)) showCopyMessage('Copied');
+  else showCopyMessage("Couldn't copy the list. Try again.", true);
+});
+
+// ---- Search ----
+// While the box has words in it, the results take the place of the tabs.
+function itemText(item) {
+  return item.quantity ? `${item.name}, ${item.quantity}` : item.name;
+}
+
+function showSearch(pressedEnter = false) {
+  const words = $('search').value;
+  const searching = pressedEnter || words.trim() !== '';
+  $('search-results').hidden = !searching;
+  if (!searching) {
+    showTab(currentTab);
+    return;
+  }
+  for (const panel of document.querySelectorAll('.tab')) panel.hidden = true;
+
+  const found = store.search(words);
+  const groups = [
+    { heading: 'Recipes', tab: 'recipes', entries: found.recipes, text: (r) => r.title },
+    { heading: 'Pantry', tab: 'pantry', entries: found.pantry, text: itemText },
+    { heading: 'Shopping list', tab: 'shopping', entries: found.shopping, text: itemText },
+  ].filter((g) => g.entries.length);
+
+  $('search-groups').replaceChildren(...groups.map((group) => {
+    const wrap = document.createElement('div');
+    const h = document.createElement('h3');
+    h.textContent = group.heading;
+    const ul = document.createElement('ul');
+    ul.className = 'list';
+    for (const entry of group.entries) {
+      const li = document.createElement('li');
+      li.append(smallButton(group.text(entry), () => {
+        $('search').value = '';
+        showSearch();
+        showTab(group.tab);
+        if (group.tab === 'recipes') editRecipe(entry);
+      }, 'link'));
+      ul.append(li);
+    }
+    wrap.append(h, ul);
+    return wrap;
+  }));
+  $('search-empty').textContent = found.message;
+  $('search-empty').hidden = !found.message;
+}
+
+$('search').addEventListener('input', () => showSearch());
+$('search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  showSearch(true);
+});
+
+renderRecipes();
+
+// ---- Works offline ----
+// The service worker keeps a copy of the app's files, so it opens with no connection.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

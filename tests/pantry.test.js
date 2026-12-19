@@ -1,53 +1,36 @@
-// Tests for must-have 3 in requirements.md: the pantry list.
+// requirements.md: 2. Pantry list
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyData } from '../src/recipes.js';
-import { addPantryItem, updatePantryItem, removePantryItem, formatAmount } from '../src/pantry.js';
+import { openApp, FakeStorage, answer } from './helpers.js';
 
-function ids() {
-  let n = 0;
-  return () => `p${++n}`;
-}
+const shown = (list) => list.list().map(({ name, quantity }) => (quantity ? `${name}, ${quantity}` : name));
 
-test('an item with a name, amount and unit is added', () => {
-  const result = addPantryItem(emptyData(), { name: 'pasta', amount: '500', unit: 'g' }, ids());
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.data.pantry, [{ id: 'p1', name: 'pasta', amount: 500, unit: 'g' }]);
-  assert.equal(formatAmount(result.data.pantry[0]), '500 g');
+test('Should work: add "Rice, 2 kg", edit it to "Rice, 1 kg", add "Salt" with no quantity, then delete it', async () => {
+  const storage = new FakeStorage();
+  let app = await openApp(storage);
+  const rice = app.pantry.add({ name: 'Rice', quantity: '2 kg' });
+  assert.equal(rice.ok, true);
+  assert.equal(app.pantry.update(rice.item.id, { quantity: '1 kg' }).ok, true);
+  const salt = app.pantry.add({ name: 'Salt', quantity: '' });
+  assert.equal(salt.ok, true);
+  app = await openApp(storage);
+  assert.deepEqual(shown(app.pantry), ['Rice, 1 kg', 'Salt']);
+
+  const confirm = answer(true);
+  assert.equal(app.pantry.remove(salt.item.id, confirm).ok, true);
+  assert.deepEqual(confirm.questions, ['Delete Salt?']);
+  app = await openApp(storage);
+  assert.deepEqual(shown(app.pantry), ['Rice, 1 kg']);
 });
 
-test('an amount that is not a number, or is below 0, is refused', () => {
-  for (const amount of ['abc', '-5', '', '12abc']) {
-    const data = emptyData();
-    const result = addPantryItem(data, { name: 'pasta', amount, unit: 'g' }, ids());
-    assert.equal(result.ok, false, `amount "${amount}" should be refused`);
-    assert.ok(result.errors.includes('Amount must be a number, 0 or more.'));
-    assert.equal(result.data, data);
-  }
-});
-
-test('an item needs a name', () => {
-  const result = addPantryItem(emptyData(), { name: ' ', amount: '1', unit: '' }, ids());
+test('Wrong input: adding "rice" while "Rice" is listed adds no second Rice, and gives back Rice so the app can offer to update its quantity', async () => {
+  const app = await openApp(new FakeStorage());
+  app.pantry.add({ name: 'Rice', quantity: '2 kg' });
+  const result = app.pantry.add({ name: 'rice', quantity: '1 kg' });
   assert.equal(result.ok, false);
-  assert.ok(result.errors.includes('Add the item name.'));
-});
+  assert.equal(result.existing.name, 'Rice');
+  assert.deepEqual(shown(app.pantry), ['Rice, 2 kg']);
 
-test('a decimal amount with a comma is understood', () => {
-  const result = addPantryItem(emptyData(), { name: 'milk', amount: '1,5', unit: 'l' }, ids());
-  assert.equal(result.data.pantry[0].amount, 1.5);
-});
-
-test('adding the same item and unit again adds to the amount', () => {
-  const makeId = ids();
-  const first = addPantryItem(emptyData(), { name: 'pasta', amount: '500', unit: 'g' }, makeId);
-  const second = addPantryItem(first.data, { name: 'Pasta', amount: '250', unit: 'g' }, makeId);
-  assert.equal(second.data.pantry.length, 1);
-  assert.equal(second.data.pantry[0].amount, 750);
-});
-
-test('editing and removing an item', () => {
-  const added = addPantryItem(emptyData(), { name: 'rice', amount: '1', unit: 'kg' }, ids());
-  const edited = updatePantryItem(added.data, 'p1', { name: 'rice', amount: '2', unit: 'kg' });
-  assert.equal(edited.data.pantry[0].amount, 2);
-  assert.deepEqual(removePantryItem(edited.data, 'p1').pantry, []);
+  assert.equal(app.pantry.update(result.existing.id, { quantity: '1 kg' }).ok, true);
+  assert.deepEqual(shown(app.pantry), ['Rice, 1 kg']);
 });

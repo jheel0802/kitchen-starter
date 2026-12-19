@@ -1,68 +1,51 @@
 # Kitchen app requirements
 
-Setup: a web app hosted on GitHub Pages, opened from an icon on my phone's home screen. All data is stored in the browser only, with no accounts or server.
+A web app hosted on GitHub Pages and opened from an icon on my phone's home screen. All data is stored in the browser only. No accounts and no server.
 
-## Goal
+## Rules for every feature
+- **No empty names.** A recipe title or an item name can't be empty or only spaces.
+- **No duplicates.** No two recipes share a title, and no list holds two items with the same name. "rice" and "Rice" count as the same.
+- **Every delete asks first**, such as "Delete Pancakes?". Cancel keeps it.
 
-Keep my recipes, what's in my pantry and what I need to buy in one place on my phone, so I can see what I can cook and what I'm running low on.
+## 1. Recipes (add, edit, delete)
+A recipe has a **title** (required) and optional **ingredients, steps and servings**.
+- **Should work:** Add "Pancakes" with only a title. Edit it to add steps. Delete it and confirm. Each change still holds after reopening the app.
+- **Wrong input:** Save a recipe with an empty title. The app refuses and says a title is needed.
+- **Wrong input:** Servings of "lots", "0" or "-3" are refused with "Servings must be a number above 0." Empty is fine.
 
-## Who uses it
+## 2. Pantry list
+Each item has a **name** (required) and an optional **quantity**, such as "2 kg".
+- **Should work:** Add "Rice, 2 kg". Edit it to "Rice, 1 kg". Add "Salt" with no quantity, then delete it.
+- **Wrong input:** Add "rice" while "Rice" is listed. No second Rice; the app offers to update its quantity.
 
-Just me, on my phone and laptop. No accounts and no sharing.
+## 3. Shopping list
+Items work like the pantry. Each item has a **Bought** button that moves it to the pantry.
+- **Should work:** Add "Milk, 1 L" and tap Bought. Milk leaves the shopping list and the pantry shows "Milk, 1 L".
+- **Wrong input:** Tap Bought on "milk, 1 L" while the pantry has "Milk, 2 L". The app asks before changing it to 1 L. Cancel changes nothing.
 
-## Must-haves
+## 4. Search
+One box searches recipe titles and pantry and shopping item names, ignoring capital letters.
+- **Should work:** Search "RICE". It finds the recipe "Fried Rice" and the pantry item "Rice".
+- **Wrong input:** A search with no match, or an empty box, shows "No results found".
 
-Each must-have has one check that should work and one with wrong input.
+## 5. Copy list
+A **Copy list** button copies the shopping list as text: "Shopping list", then one line per item, such as "- Milk, 1 L" or "- Salt".
+- **Should work:** With Milk and Salt listed, tap Copy list. The app says "Copied", and pasting gives that text.
+- **Wrong input:** Copy an empty list. Nothing is copied, and the app says the list is empty.
 
-### 1. Add a recipe
-A recipe has a title, a number of servings, ingredients (amount, unit, name) and steps.
-- Works: I save "Pesto pasta", 2 servings, "200 g pasta" and "2 tbsp pesto". It shows in my recipe list with both ingredients.
-- Wrong input: I save a recipe with no title. I see "Add a title." and nothing is saved.
-- Wrong input: servings of 0, 2.5 or "abc" are refused with "Servings must be a whole number from 1 to 100."
-
-### 2. Edit and delete a recipe
-- Works: I change Pesto pasta to 4 servings and save. The recipe shows 4 servings.
-- Wrong input: I clear the title while editing and save. The recipe stays as it was.
-- Delete asks me to confirm first, and removes only that recipe.
-
-### 3. Pantry list
-Each item has a name, an amount and an optional unit.
-- Works: I add "pasta", 500, "g". It shows as "pasta 500 g".
-- Wrong input: an amount of "abc" or -5 shows "Amount must be a number, 0 or more." and nothing is saved.
-- Adding pasta in g again adds to the amount I already have.
-
-### 4. Search
-One search box finds recipes (by title or ingredient) and pantry items.
-- Works: typing "pes" shows Pesto pasta. Capital letters don't matter.
-- Wrong input: a search with no match shows "No matches."
-
-### 5. Backup: export and import
-- Works: I export a backup file, delete all data, import the file, and everything comes back.
-- Wrong input: importing a damaged file, or a file from another app, shows an error and my data doesn't change.
-
-### 6. Works offline and keeps my data
-- Works: I reload the page or reopen the app and my recipes and pantry are still there.
-- Works: with wifi off, the app opens and everything above still works.
-
-### 7. Shopping list
-Each item has a name and an optional amount and unit. I add items myself.
-- Works: I add "milk", 1, "l". It shows on my shopping list as "milk 1 l".
-- Works: I tick milk off. It leaves the shopping list and my pantry milk goes up by 1 l.
-- Wrong input: an item with no name shows "Add an item name." and nothing is saved.
+## 6. Works offline
+After one visit online, everything works with no connection, and data stays after closing the app.
+- **Should work:** In airplane mode, open the app from the home screen and add a recipe. Reopen it, still offline, and the recipe is there.
+- **Wrong input:** Open the app offline after a new version is published. The old version keeps working with no data lost.
 
 ## Not doing
-
-- Logins or accounts
-- Sharing recipes with other people
-- Email or notifications
-- Syncing between devices
-- Payments
-- AI changes without my approval
+- Accounts, sharing, syncing, payments
 
 ## Later
-
-- Fill the shopping list by itself from what's running low
-- Convert units between the shopping list and the pantry (like 1 l and 1000 ml)
-- Photos for recipes
-- Nutrition for each recipe
+- AI assistant (added in Stage 4)
+- Backup to a file and restore it
+- Search recipe ingredients too
+- Fill the shopping list from what's running low
 - Dark mode
+
+## Bugs

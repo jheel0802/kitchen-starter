@@ -1,59 +1,31 @@
-// Tests for must-have 7 in requirements.md: the shopping list.
+// requirements.md: 3. Shopping list
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyData } from '../src/recipes.js';
-import { addPantryItem } from '../src/pantry.js';
-import { addShoppingItem, removeShoppingItem, tickOff, formatShopping } from '../src/shopping.js';
+import { openApp, FakeStorage, answer } from './helpers.js';
 
-function ids() {
-  let n = 0;
-  return () => `s${++n}`;
-}
+const shown = (list) => list.list().map(({ name, quantity }) => (quantity ? `${name}, ${quantity}` : name));
 
-test('an item added by hand shows on the shopping list', () => {
-  const result = addShoppingItem(emptyData(), { name: 'milk', amount: '1', unit: 'l' }, ids());
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.data.shopping, [{ id: 's1', name: 'milk', amount: 1, unit: 'l' }]);
-  assert.equal(formatShopping(result.data.shopping[0]), '1 l');
+test('Should work: add "Milk, 1 L" and tap Bought, and Milk leaves the shopping list and the pantry shows "Milk, 1 L"', async () => {
+  const storage = new FakeStorage();
+  let app = await openApp(storage);
+  const milk = app.shopping.add({ name: 'Milk', quantity: '1 L' });
+  assert.equal(milk.ok, true);
+  assert.equal(app.moveToPantry(milk.item.id, answer(true)).ok, true);
+  app = await openApp(storage);
+  assert.deepEqual(shown(app.shopping), []);
+  assert.deepEqual(shown(app.pantry), ['Milk, 1 L']);
 });
 
-test('ticking an item off takes it off the list and adds it to the pantry', () => {
-  const makeId = ids();
-  const start = addPantryItem(emptyData(), { name: 'milk', amount: '0.5', unit: 'l' }, makeId).data;
-  const listed = addShoppingItem(start, { name: 'milk', amount: '1', unit: 'l' }, makeId);
-  const result = tickOff(listed.data, listed.id, makeId);
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.data.shopping, []);
-  assert.equal(result.data.pantry.length, 1);
-  assert.equal(result.data.pantry[0].amount, 1.5);
-});
+test('Wrong input: Bought on "milk, 1 L" while the pantry has "Milk, 2 L" asks before changing it to 1 L, and Cancel changes nothing', async () => {
+  const app = await openApp(new FakeStorage());
+  app.pantry.add({ name: 'Milk', quantity: '2 L' });
+  const milk = app.shopping.add({ name: 'milk', quantity: '1 L' }).item;
 
-test('an item with no name is refused and nothing is saved', () => {
-  const data = emptyData();
-  const result = addShoppingItem(data, { name: '  ', amount: '1', unit: 'l' }, ids());
+  const confirm = answer(false);
+  const result = app.moveToPantry(milk.id, confirm);
   assert.equal(result.ok, false);
-  assert.ok(result.errors.includes('Add an item name.'));
-  assert.equal(result.data, data);
-});
-
-test('the amount can be left empty; ticking it off then adds 1 to the pantry', () => {
-  const listed = addShoppingItem(emptyData(), { name: 'eggs', amount: '', unit: '' }, ids());
-  assert.equal(listed.ok, true);
-  assert.equal(listed.data.shopping[0].amount, null);
-  const result = tickOff(listed.data, listed.id, ids());
-  assert.deepEqual(result.data.pantry.map(({ name, amount }) => ({ name, amount })), [{ name: 'eggs', amount: 1 }]);
-});
-
-test('an amount that is not a number above 0 is refused', () => {
-  for (const amount of ['abc', '-1', '0']) {
-    const result = addShoppingItem(emptyData(), { name: 'milk', amount, unit: 'l' }, ids());
-    assert.equal(result.ok, false, `amount "${amount}" should be refused`);
-  }
-});
-
-test('removing an item leaves the pantry alone', () => {
-  const listed = addShoppingItem(emptyData(), { name: 'bread', amount: '1', unit: '' }, ids());
-  const result = removeShoppingItem(listed.data, listed.id);
-  assert.deepEqual(result.shopping, []);
-  assert.deepEqual(result.pantry, []);
+  assert.equal(confirm.questions.length, 1);
+  assert.match(confirm.questions[0], /Milk.*2 L.*1 L/);
+  assert.deepEqual(shown(app.shopping), ['milk, 1 L']);
+  assert.deepEqual(shown(app.pantry), ['Milk, 2 L']);
 });

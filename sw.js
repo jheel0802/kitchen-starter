@@ -1,5 +1,10 @@
-// Service worker: saves the app's files so it opens without internet.
-const CACHE = 'kitchen-dev';
+// Service worker: keeps a copy of the app's files, so it opens and works with no connection.
+// Recipes and lists are in the browser's storage, not here, so an update never touches them.
+//
+// When you change any file in FILES, change VERSION too. The new version installs
+// on the next visit with a connection. Until it has fully saved, the old copy keeps working.
+const VERSION = 'kitchen-v1';
+
 const FILES = [
   './',
   './index.html',
@@ -9,43 +14,44 @@ const FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './src/app.js',
-  './src/recipes.js',
-  './src/pantry.js',
-  './src/shopping.js',
-  './src/search.js',
-  './src/backup.js',
-  './src/storage.js',
-  './src/html.js',
+  './src/store.js',
+  './src/collection.js',
+  './src/item-list.js',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
-  self.skipWaiting();
+  // addAll saves every file or none. With no connection it fails, so the old copy stays.
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
+  // Removes this app's older copies only after the new one is saved.
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(
+        names.filter((name) => name.startsWith('kitchen-') && name !== VERSION).map((name) => caches.delete(name)),
+      ))
       .then(() => self.clients.claim()),
   );
 });
 
-// Shows the saved copy at once, then updates it in the background.
-// Only this app's own files are saved. Calls to other sites (like Gemini) are left alone.
+// The app's own files come from the saved copy. Calls to other sites are left alone.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const saved = await cache.match(request, { ignoreSearch: true });
-      const fresh = fetch(request)
-        .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => saved);
-      return saved || fresh;
-    }),
-  );
+  event.respondWith(fromCopy(request));
 });
+
+async function fromCopy(request) {
+  const saved = await caches.match(request, { ignoreSearch: true });
+  if (saved) return saved;
+  try {
+    return await fetch(request);
+  } catch (error) {
+    if (request.mode === 'navigate') {
+      const page = await caches.match('./index.html');
+      if (page) return page;
+    }
+    throw error;
+  }
+}

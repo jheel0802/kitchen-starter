@@ -1,46 +1,28 @@
-// Tests for must-have 4 in requirements.md: search.
+// requirements.md: 4. Search
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { searchAll } from '../src/search.js';
+import { openApp, FakeStorage } from './helpers.js';
 
-const data = {
-  version: 1,
-  recipes: [
-    { id: 'r1', title: 'Pesto pasta', servings: 2, ingredients: [{ name: 'basil', amount: 1, unit: 'cup' }], steps: '' },
-    { id: 'r2', title: 'Tomato soup', servings: 4, ingredients: [{ name: 'tomatoes', amount: 6, unit: '' }], steps: '' },
-  ],
-  pantry: [
-    { id: 'p1', name: 'pasta', amount: 500, unit: 'g' },
-    { id: 'p2', name: 'rice', amount: 1, unit: 'kg' },
-  ],
-};
+test('Should work: searching "RICE" finds the recipe "Fried Rice" and the pantry item "Rice"', async () => {
+  const app = await openApp(new FakeStorage());
+  app.recipes.add({ title: 'Fried Rice' });
+  app.recipes.add({ title: 'Pancakes' });
+  app.pantry.add({ name: 'Rice', quantity: '2 kg' });
+  app.pantry.add({ name: 'Salt' });
 
-test('typing part of a title finds the recipe, whatever the capitals', () => {
-  assert.deepEqual(searchAll(data, 'pes').recipes.map((r) => r.title), ['Pesto pasta']);
-  assert.deepEqual(searchAll(data, 'PES').recipes.map((r) => r.title), ['Pesto pasta']);
+  const found = app.search('RICE');
+  assert.deepEqual(found.recipes.map((r) => r.title), ['Fried Rice']);
+  assert.deepEqual(found.pantry.map((i) => i.name), ['Rice']);
+  assert.equal(found.message, '');
 });
 
-test('recipes are also found by an ingredient', () => {
-  assert.deepEqual(searchAll(data, 'basil').recipes.map((r) => r.title), ['Pesto pasta']);
-});
-
-test('pantry items are found', () => {
-  assert.deepEqual(searchAll(data, 'ric').pantry.map((p) => p.name), ['rice']);
-});
-
-test('accents do not matter: "creme" finds Crème brûlée', () => {
-  const withAccents = { ...data, recipes: [...data.recipes, { id: 'r3', title: 'Crème brûlée', servings: 4, ingredients: [], steps: '' }] };
-  assert.deepEqual(searchAll(withAccents, 'creme brulee').recipes.map((r) => r.title), ['Crème brûlée']);
-  assert.deepEqual(searchAll(withAccents, 'Crème').recipes.map((r) => r.title), ['Crème brûlée']);
-});
-
-test('a search with no match finds nothing', () => {
-  const result = searchAll(data, 'lasagne');
-  assert.deepEqual(result, { recipes: [], pantry: [] });
-});
-
-test('an empty search shows everything', () => {
-  const result = searchAll(data, '  ');
-  assert.equal(result.recipes.length, 2);
-  assert.equal(result.pantry.length, 2);
+test('Wrong input: a search with no match, or an empty box, shows "No results found"', async () => {
+  const app = await openApp(new FakeStorage());
+  app.recipes.add({ title: 'Fried Rice' });
+  app.shopping.add({ name: 'Milk' });
+  for (const words of ['chocolate', '', '   ']) {
+    const found = app.search(words);
+    assert.equal(found.recipes.length + found.pantry.length + found.shopping.length, 0);
+    assert.equal(found.message, 'No results found');
+  }
 });

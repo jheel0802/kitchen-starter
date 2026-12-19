@@ -83,7 +83,7 @@ input, textarea {
   color: var(--text);
 }
 
-#search { margin-top: 0.5rem; }
+#search-form { margin: 0 0 0.5rem; }
 
 label { display: block; margin-bottom: 0.75rem; font-weight: 500; }
 label input, label textarea { margin-top: 0.25rem; font-weight: 400; }
@@ -113,11 +113,9 @@ label input, label textarea { margin-top: 0.25rem; font-weight: 400; }
 .list .actions { display: flex; gap: 0.4rem; }
 .list .empty { color: var(--muted); }
 
-.amount { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); font-size: 0.92rem; }
-.steps { white-space: pre-wrap; }
 
-.fields { display: grid; gap: 0 0.75rem; grid-template-columns: 2fr 1fr 1fr; }
+.fields { display: grid; gap: 0 0.75rem; grid-template-columns: 2fr 1fr; }
 
 .form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
@@ -132,23 +130,21 @@ label input, label textarea { margin-top: 0.25rem; font-weight: 400; }
   }
 }
 
-#message {
-  margin: 0.75rem 0 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: 0.5rem;
-  background: #e5f0ea;
-}
 
-#message.error { background: #f8e3df; color: var(--red); }
+.detail { margin: 0.25rem 0 0; white-space: pre-wrap; color: var(--muted); }
+.error { color: var(--red); margin: 0 0 0.75rem; }
+#copy-message { margin-top: 0.5rem; }
 
-.proposal ul { padding-left: 1.2rem; }
+.scan { margin-bottom: 0.75rem; }
+.scan-list li { align-items: flex-start; }
+.scan-list .fields { flex: 1; }
+.scan-list li.off { opacity: 0.55; }
+.tick { display: flex; align-items: center; }
+.tick input { width: 1.4rem; height: 1.4rem; }
+.note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 0.92rem; }
 
-footer { margin-top: 2rem; text-align: center; }
-
-@media (max-width: 30rem) {
-  .fields { grid-template-columns: 1fr 1fr; }
-  .fields label:first-child { grid-column: 1 / -1; }
-}
-
-.tick { display: flex; align-items: center; gap: 0.6rem; }
-.tick input { width: 1.4rem; height: 1.4rem; flex: none; }
+.chat { list-style: none; padding: 0; margin: 0.5rem 0; }
+.chat li { margin: 0.4rem 0; padding: 0.5rem 0.75rem; border-radius: 0.6rem; white-space: pre-wrap; }
+.chat .me { background: #e5f0ea; margin-left: 2rem; }
+.chat .gemini { background: var(--card); border: 1px solid var(--line); margin-right: 2rem; }
+.chat .info { color: var(--muted); font-size: 0.92rem; padding: 0 0.25rem; }

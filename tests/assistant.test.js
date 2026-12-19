@@ -1,76 +1,56 @@
-// Tests for must-have 8 in requirements.md: the Gemini assistant.
-// Gemini is never called here. A pretend Gemini gives fixed answers.
+// requirements.md: 7. AI assistant
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runAssistant, MESSAGES, ENDPOINT } from '../src/assistant.js';
+import { openApp, FakeStorage, fakeGemini, openSettings } from './helpers.js';
 
-const data = {
-  version: 1,
-  recipes: [{ id: 'r1', title: 'Pesto pasta', servings: 2, steps: '', ingredients: [{ name: 'pasta', amount: 200, unit: 'g' }] }],
-  pantry: [{ id: 'p1', name: 'pasta', amount: 500, unit: 'g' }],
-};
-const KEY = 'sample-key-for-tests-1234';
+const shown = (list) => list.list().map(({ name, quantity }) => (quantity ? `${name}, ${quantity}` : name));
 
-function reply(parts, status = 200) {
-  return { ok: status >= 200 && status < 300, status, json: async () => ({ candidates: [{ content: { role: 'model', parts } }] }) };
-}
+test('Should work: "I made pancakes for 2" shows "Eggs: 6 → 4" and "Flour: 1 kg → 900 g" for approval, and the pantry changes only after Approve', async () => {
+  const { createAssistant } = await import('../src/assistant.js');
+  const storage = new FakeStorage();
+  const store = await openApp(storage);
+  store.recipes.add({ title: 'Pancakes', servings: '4', ingredients: '4 eggs, 200 g flour' });
+  store.pantry.add({ name: 'Eggs', quantity: '6' });
+  store.pantry.add({ name: 'Flour', quantity: '1 kg' });
 
-function pretendGemini(answers) {
-  const calls = [];
-  const fetchImpl = async (url, options) => {
-    calls.push({ url, options, body: JSON.parse(options.body) });
-    return answers.shift();
-  };
-  return { fetchImpl, calls };
-}
+  const gemini = fakeGemini(
+    [{ functionCall: { name: 'get_recipe', args: { title: 'pancakes' } } }],
+    [{ functionCall: { name: 'propose_pantry_use', args: {
+      recipe_title: 'Pancakes',
+      servings_cooked: 2,
+      items: [{ name: 'eggs', amount: 4, unit: '' }, { name: 'flour', amount: 200, unit: 'g' }],
+    } } }],
+    [{ text: 'The changes are ready to check.' }],
+  );
+  const settings = await openSettings(storage, 'test-key');
+  const assistant = createAssistant({ store, settings, fetch: gemini });
 
-test('with no key it asks you to add one', async () => {
-  const result = await runAssistant({ text: 'I cooked', key: '', data });
-  assert.equal(result.text, MESSAGES.noKey);
+  const turn = await assistant.send('I made pancakes for 2');
+  assert.equal(turn.error, undefined);
+  assert.deepEqual(turn.proposal.changes.map((c) => `${c.name}: ${c.from} → ${c.to}`), ['Eggs: 6 → 4', 'Flour: 1 kg → 900 g']);
+  assert.deepEqual(shown(store.pantry), ['Eggs, 6', 'Flour, 1 kg'], 'nothing changes before Approve');
+
+  // The key goes to Gemini in a header, with the default model, and never in the address.
+  const first = gemini.requests[0];
+  assert.equal(first.headers['x-goog-api-key'], 'test-key');
+  assert.match(first.url, /gemini-3\.5-flash-lite:generateContent$/);
+  assert.doesNotMatch(first.url, /test-key/);
+
+  assert.equal(assistant.approve(turn.proposal).ok, true);
+  assert.deepEqual(shown(await openApp(storage).then((app) => app.pantry)), ['Eggs, 4', 'Flour, 900 g']);
 });
 
-test('with wifi off it says it needs the internet', async () => {
-  const result = await runAssistant({ text: 'I cooked', key: KEY, data, online: false });
-  assert.equal(result.text, MESSAGES.offline);
-});
+test('Wrong input: with no key in Settings, the assistant says to add one, and nothing changes', async () => {
+  const { createAssistant } = await import('../src/assistant.js');
+  const storage = new FakeStorage();
+  const store = await openApp(storage);
+  store.pantry.add({ name: 'Eggs', quantity: '6' });
+  const gemini = fakeGemini();
+  const assistant = createAssistant({ store, settings: await openSettings(storage), fetch: gemini });
 
-test('"I just cooked the pesto pasta for 2" ends in a proposal, and nothing changes', async () => {
-  const before = structuredClone(data);
-  const { fetchImpl, calls } = pretendGemini([
-    reply([{ functionCall: { name: 'find_recipe', args: { query: 'pesto pasta' } } }]),
-    reply([{ functionCall: { name: 'cook_recipe', args: { recipe_id: 'r1', servings: 2 } } }]),
-    reply([{ text: 'Ready to approve: pasta goes from 500 g to 300 g.' }]),
-  ]);
-  const result = await runAssistant({ text: 'I just cooked the pesto pasta for 2', key: KEY, data, fetchImpl });
-  assert.equal(result.text, 'Ready to approve: pasta goes from 500 g to 300 g.');
-  assert.equal(result.proposals.length, 1);
-  assert.equal(result.proposals[0].changes[0].after, 300);
-  assert.deepEqual(data, before);
-  assert.equal(calls.length, 3);
-  assert.equal(calls[1].body.contents.at(-1).parts[0].functionResponse.response.found, true);
-});
-
-test('the key goes in a header, never in the address', async () => {
-  const { fetchImpl, calls } = pretendGemini([reply([{ text: 'Hi' }])]);
-  await runAssistant({ text: 'hello', key: KEY, data, fetchImpl });
-  assert.equal(calls[0].url, ENDPOINT);
-  assert.equal(calls[0].url.includes(KEY), false);
-  assert.equal(calls[0].options.headers['x-goog-api-key'], KEY);
-});
-
-test('only what you typed is sent, not your whole pantry', async () => {
-  const { fetchImpl, calls } = pretendGemini([reply([{ text: 'Hi' }])]);
-  await runAssistant({ text: 'hello', key: KEY, data, fetchImpl });
-  assert.equal(JSON.stringify(calls[0].body.contents).includes('500'), false);
-});
-
-test('problems with Gemini give plain messages', async () => {
-  const cases = [[403, MESSAGES.badKey], [429, MESSAGES.busy], [500, MESSAGES.failed]];
-  for (const [status, message] of cases) {
-    const { fetchImpl } = pretendGemini([{ ok: false, status, json: async () => ({ error: { message: 'API key not valid' } }) }]);
-    const result = await runAssistant({ text: 'hello', key: KEY, data, fetchImpl });
-    assert.equal(result.text, message);
-  }
-  const result = await runAssistant({ text: 'hello', key: KEY, data, fetchImpl: async () => { throw new TypeError('Failed to fetch'); } });
-  assert.equal(result.text, MESSAGES.unreachable);
+  const turn = await assistant.send('I made pancakes');
+  assert.match(turn.error, /key/i);
+  assert.match(turn.error, /Settings/);
+  assert.equal(gemini.requests.length, 0, 'nothing is sent to Gemini');
+  assert.deepEqual(shown(store.pantry), ['Eggs, 6']);
 });

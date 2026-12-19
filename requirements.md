@@ -1,80 +1,61 @@
 # Kitchen app requirements
 
-Setup: a web app hosted on GitHub Pages, opened from an icon on my phone's home screen. All data is stored in the browser only, with no accounts or server.
+A web app hosted on GitHub Pages and opened from an icon on my phone's home screen. All data is stored in the browser only. No accounts and no server.
 
-## Goal
+## Rules for every feature
+- **No empty names.** A recipe title or an item name can't be empty or only spaces.
+- **No duplicates.** No two recipes share a title, and no list holds two items with the same name. "rice" and "Rice" count as the same.
+- **Every delete asks first**, such as "Delete Pancakes?". Cancel keeps it.
 
-Keep my recipes, what's in my pantry and what I need to buy in one place on my phone, so I can see what I can cook and what I'm running low on.
+## 1. Recipes (add, edit, delete)
+A recipe has a **title** (required) and optional **ingredients, steps and servings**.
+- **Should work:** Add "Pancakes" with only a title. Edit it to add steps. Delete it and confirm. Each change still holds after reopening the app.
+- **Wrong input:** Save a recipe with an empty title. The app refuses and says a title is needed.
+- **Wrong input:** Servings of "lots", "0" or "-3" are refused with "Servings must be a number above 0." Empty is fine.
 
-## Who uses it
+## 2. Pantry list
+Each item has a **name** (required) and an optional **quantity**, such as "2 kg".
+- **Should work:** Add "Rice, 2 kg". Edit it to "Rice, 1 kg". Add "Salt" with no quantity, then delete it.
+- **Wrong input:** Add "rice" while "Rice" is listed. No second Rice; the app offers to update its quantity.
 
-Just me, on my phone and laptop. No accounts and no sharing.
+## 3. Shopping list
+Items work like the pantry. Each item has a **Bought** button that moves it to the pantry.
+- **Should work:** Add "Milk, 1 L" and tap Bought. Milk leaves the shopping list and the pantry shows "Milk, 1 L".
+- **Wrong input:** Tap Bought on "milk, 1 L" while the pantry has "Milk, 2 L". The app asks before changing it to 1 L. Cancel changes nothing.
 
-## Must-haves
+## 4. Search
+One box searches recipe titles and pantry and shopping item names, ignoring capital letters.
+- **Should work:** Search "RICE". It finds the recipe "Fried Rice" and the pantry item "Rice".
+- **Wrong input:** A search with no match, or an empty box, shows "No results found".
 
-Each must-have has one check that should work and one with wrong input.
+## 5. Copy list
+A **Copy list** button copies the shopping list as text: "Shopping list", then one line per item, such as "- Milk, 1 L" or "- Salt".
+- **Should work:** With Milk and Salt listed, tap Copy list. The app says "Copied", and pasting gives that text.
+- **Wrong input:** Copy an empty list. Nothing is copied, and the app says the list is empty.
 
-### 1. Add a recipe
-A recipe has a title, a number of servings, ingredients (amount, unit, name) and steps.
-- Works: I save "Pesto pasta", 2 servings, "200 g pasta" and "2 tbsp pesto". It shows in my recipe list with both ingredients.
-- Wrong input: I save a recipe with no title. I see "Add a title." and nothing is saved.
-- Wrong input: servings of 0, 2.5 or "abc" are refused with "Servings must be a whole number from 1 to 100."
+## 6. Works offline
+After one visit online, everything works with no connection, and data stays after closing the app.
+- **Should work:** In airplane mode, open the app from the home screen and add a recipe. Reopen it, still offline, and the recipe is there.
+- **Wrong input:** Open the app offline after a new version is published. The old version keeps working with no data lost.
 
-### 2. Edit and delete a recipe
-- Works: I change Pesto pasta to 4 servings and save. The recipe shows 4 servings.
-- Wrong input: I clear the title while editing and save. The recipe stays as it was.
-- Delete asks me to confirm first, and removes only that recipe.
+## 7. AI assistant
+I tell the assistant what I cooked, and Gemini works out what to take out of the pantry. Gemini reads the recipe and asks when something is missing, such as how many servings. **The app does all the math.** Every change shows on an approval screen, and nothing is saved until I tap Approve. The Gemini key and model (gemini-3.5-flash-lite unless I change it) are set in **Settings** and kept in this browser only, never in a file.
+- **Should work:** "Pancakes" serves 4 with "4 eggs, 200 g flour", and the pantry has "Eggs, 6" and "Flour, 1 kg". I say "I made pancakes for 2". The approval screen shows "Eggs: 6 → 4" and "Flour: 1 kg → 900 g", and the pantry changes only after I tap Approve.
+- **Wrong input:** With no key in Settings, the assistant says to add one, and nothing changes.
 
-### 3. Pantry list
-Each item has a name, an amount and an optional unit.
-- Works: I add "pasta", 500, "g". It shows as "pasta 500 g".
-- Wrong input: an amount of "abc" or -5 shows "Amount must be a number, 0 or more." and nothing is saved.
-- Adding pasta in g again adds to the amount I already have.
-
-### 4. Search
-One search box finds recipes (by title or ingredient) and pantry items.
-- Works: typing "pes" shows Pesto pasta. Capital letters don't matter.
-- Wrong input: a search with no match shows "No matches."
-
-### 5. Backup: export and import
-- Works: I export a backup file, delete all data, import the file, and everything comes back.
-- Wrong input: importing a damaged file, or a file from another app, shows an error and my data doesn't change.
-
-### 6. Works offline and keeps my data
-- Works: I reload the page or reopen the app and my recipes and pantry are still there.
-- Works: with wifi off, the app opens and everything above still works.
-
-### 7. Shopping list
-Each item has a name and an optional amount and unit. I add items myself.
-- Works: I add "milk", 1, "l". It shows on my shopping list as "milk 1 l".
-- Works: I tick milk off. It leaves the shopping list and my pantry milk goes up by 1 l.
-- Wrong input: an item with no name shows "Add an item name." and nothing is saved.
-
-### 8. Assistant (Gemini)
-I tell the assistant what happened in plain words, and it proposes pantry changes for me to approve.
-- Works: "I just cooked the pesto pasta for 2" finds the recipe, works out what was used, and shows the pantry changes on an approval screen. Nothing changes until I press Approve.
-- Wrong input: "I cooked the lasagne" when there's no lasagne recipe says there's no such recipe and changes nothing.
-- Wrong input: "I cooked the pesto pasta" without a number asks how many servings, instead of guessing.
-- Wrong input: with no key in Settings, it tells me to add one. With wifi off, it says it needs the internet.
-- The key is kept in this browser only. It is never in a file, a backup or on GitHub.
-- Works: "How much sugar is in Nutella?" looks the food up in Open Food Facts. The app's own code calls Open Food Facts, not Gemini.
-- Works: a photo of a pantry shelf ends in one proposal for each food item, each marked as a guess to check. Nothing changes until I approve it.
-- Wrong input: a photo with no food in it says so and changes nothing.
-- The photo is made smaller before it's sent, and it's never saved in the app or in a backup.
+## 8. Scan pantry from a photo
+A **Scan pantry** button on the Pantry tab takes or picks a photo of a shelf or fridge. The photo is made smaller before it goes to Gemini, and it's never saved. Gemini lists each food it sees with a name and an amount, marked as estimates. Every item shows on an approval screen, where I can untick it or fix its name and quantity. Nothing changes until I tap Approve. An item already in the pantry gets the scanned quantity.
+- **Should work:** With "Rice, 2 kg" in the pantry, a photo of milk and rice shows "Milk ≈ 1 L (new)" and "Rice ≈ 1 kg (in the pantry: 2 kg)". After Approve, the pantry shows "Rice, 1 kg" and "Milk, 1 L".
+- **Wrong input:** A photo with no food in it says so, and nothing changes.
 
 ## Not doing
-
-- Logins or accounts
-- Sharing recipes with other people
-- Email or notifications
-- Syncing between devices
-- Payments
-- AI changes without my approval
+- Accounts, sharing, syncing, payments
 
 ## Later
-
-- Fill the shopping list by itself from what's running low
-- Convert units between the shopping list and the pantry (like 1 l and 1000 ml)
-- Photos for recipes
-- Nutrition for each recipe
+- Backup to a file and restore it
+- Look up food in Open Food Facts
+- Search recipe ingredients too
+- Fill the shopping list from what's running low
 - Dark mode
+
+## Bugs

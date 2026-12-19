@@ -1,436 +1,405 @@
-// Kitchen app: connects the page to the data functions in this folder.
-import {
-  emptyData, addRecipe, updateRecipe, deleteRecipe, parseIngredients, formatIngredient,
-} from './recipes.js';
-import { loadData, saveData } from './storage.js';
-import { addPantryItem, updatePantryItem, removePantryItem, formatAmount, round } from './pantry.js';
-import { addShoppingItem, removeShoppingItem, tickOff, formatShopping } from './shopping.js';
-import { searchAll } from './search.js';
-import { exportData, importData } from './backup.js';
-import { getKey, setKey, clearKey, describeKey } from './settings.js';
-import { runAssistant } from './assistant.js';
-import { applyProposal, describeProposal } from './tools.js';
-import { lookupFood } from './lookup.js';
-import { shrinkPhoto } from './photo.js';
-import { escapeHtml as h } from './html.js';
+// Connects the page to the store. The rules live in store.js and collection.js.
+import { createStore } from './store.js';
+import { showItemList } from './item-list.js';
+import { createSettings, DEFAULT_MODEL } from './settings.js';
+import { createAssistant } from './assistant.js';
+import { createScanner, shrinkPhoto, applyScan, pantryStatus } from './scan.js';
 
-let data = loadData();
-let openRecipeId = null;
-let editingRecipeId = null;
-let editingPantryId = null;
-let query = '';
-let proposals = [];
+const store = createStore(window.localStorage);
+const $ = (id) => document.getElementById(id);
 
-const $ = (selector) => document.querySelector(selector);
-const field = (form, name) => form.elements.namedItem(name);
+// ---- Tabs ----
+let currentTab = 'recipes';
+const tabButtons = document.querySelectorAll('[data-tab]');
 
-function save(next) {
-  data = next;
-  saveData(data);
-  render();
-}
-
-function showMessage(text, kind = 'info') {
-  const box = $('#message');
-  box.textContent = text;
-  box.className = kind;
-  box.hidden = !text;
-}
-
-// Sections
-
-function showView(name) {
-  for (const panel of document.querySelectorAll('[data-view-panel]')) {
-    panel.hidden = panel.dataset.viewPanel !== name;
+function showTab(name) {
+  currentTab = name;
+  for (const b of tabButtons) {
+    if (b.dataset.tab === name) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
   }
-  for (const button of document.querySelectorAll('[data-view]')) {
-    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-  showMessage('');
+  for (const panel of document.querySelectorAll('.tab')) panel.hidden = panel.id !== name;
 }
 
-$('nav').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-view]');
-  if (button) showView(button.dataset.view);
-});
+for (const b of tabButtons) {
+  b.addEventListener('click', () => {
+    $('search').value = '';
+    showSearch();
+    showTab(b.dataset.tab);
+  });
+}
 
-// Recipes
+// ---- Recipes ----
+const recipeForm = $('recipe-form');
+const RECIPE_FIELDS = ['title', 'servings', 'ingredients', 'steps'];
+let editingRecipe = null;
 
-function visibleRecipes() {
-  if (query.trim()) return searchAll(data, query).recipes;
-  return data.recipes;
+function showRecipeError(text) {
+  $('recipe-error').textContent = text ?? '';
+  $('recipe-error').hidden = !text;
+}
+
+function stopEditingRecipe() {
+  editingRecipe = null;
+  recipeForm.reset();
+  $('recipe-save').textContent = 'Add recipe';
+  $('recipe-cancel').hidden = true;
+  showRecipeError('');
+}
+
+function editRecipe(recipe) {
+  editingRecipe = recipe.id;
+  for (const field of RECIPE_FIELDS) recipeForm.elements[field].value = recipe[field] ?? '';
+  $('recipe-save').textContent = 'Save recipe';
+  $('recipe-cancel').hidden = false;
+  showRecipeError('');
+  recipeForm.elements.title.focus();
+}
+
+function smallButton(label, onClick, className) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  if (className) b.className = className;
+  b.addEventListener('click', onClick);
+  return b;
 }
 
 function renderRecipes() {
-  const list = $('#recipe-list');
-  const recipes = visibleRecipes();
-  if (recipes.length === 0) {
-    list.innerHTML = `<li class="empty">${data.recipes.length ? 'No matches.' : 'No recipes yet. Add your first one.'}</li>`;
-  } else {
-    list.innerHTML = recipes.map((recipe) => `
-      <li>
-        <button type="button" class="link" data-action="open-recipe" data-id="${h(recipe.id)}">${h(recipe.title)}</button>
-        <span class="muted">${h(recipe.servings)} servings</span>
-      </li>`).join('');
-  }
-
-  const recipe = data.recipes.find((entry) => entry.id === openRecipeId);
-  const detail = $('#recipe-detail');
-  detail.hidden = !recipe;
-  if (!recipe) return;
-  const ingredients = recipe.ingredients.map((ingredient) => `<li>${h(formatIngredient(ingredient))}</li>`).join('');
-  detail.innerHTML = `
-    <h3>${h(recipe.title)}</h3>
-    <p class="muted">${h(recipe.servings)} servings</p>
-    <ul>${ingredients || '<li class="muted">No ingredients yet</li>'}</ul>
-    ${recipe.steps ? `<p class="steps">${h(recipe.steps)}</p>` : ''}
-    <div class="form-actions">
-      <button type="button" data-action="edit-recipe" data-id="${h(recipe.id)}">Edit</button>
-      <button type="button" class="danger" data-action="delete-recipe" data-id="${h(recipe.id)}">Delete</button>
-      <button type="button" class="secondary" data-action="close-recipe">Close</button>
-    </div>`;
-}
-
-function openRecipeForm(recipe) {
-  const form = $('#recipe-form');
-  editingRecipeId = recipe?.id ?? null;
-  openRecipeId = null;
-  $('#recipe-form-title').textContent = recipe ? 'Edit recipe' : 'Add recipe';
-  field(form, 'title').value = recipe?.title ?? '';
-  field(form, 'servings').value = recipe?.servings ?? 2;
-  field(form, 'ingredients').value = recipe ? recipe.ingredients.map(formatIngredient).join('\n') : '';
-  field(form, 'steps').value = recipe?.steps ?? '';
-  form.hidden = false;
-  render();
-  field(form, 'title').focus();
-}
-
-function closeRecipeForm() {
-  const form = $('#recipe-form');
-  form.hidden = true;
-  form.reset();
-  editingRecipeId = null;
-}
-
-$('#add-recipe').addEventListener('click', () => openRecipeForm(null));
-
-$('#recipe-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = {
-    title: field(form, 'title').value,
-    servings: field(form, 'servings').value,
-    ingredients: parseIngredients(field(form, 'ingredients').value),
-    steps: field(form, 'steps').value,
-  };
-  const result = editingRecipeId ? updateRecipe(data, editingRecipeId, input) : addRecipe(data, input);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    return;
-  }
-  closeRecipeForm();
-  openRecipeId = result.id;
-  save(result.data);
-  showMessage('Recipe saved.');
-});
-
-$('#view-recipes').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const { action, id } = button.dataset;
-  const recipe = data.recipes.find((entry) => entry.id === id);
-  if (action === 'open-recipe') {
-    closeRecipeForm();
-    openRecipeId = id;
-    render();
-  } else if (action === 'close-recipe') {
-    openRecipeId = null;
-    render();
-  } else if (action === 'edit-recipe' && recipe) {
-    openRecipeForm(recipe);
-  } else if (action === 'delete-recipe' && recipe) {
-    if (!confirm(`Delete "${recipe.title}"? This can't be undone.`)) return;
-    openRecipeId = null;
-    save(deleteRecipe(data, id));
-    showMessage('Recipe deleted.');
-  } else if (action === 'cancel-recipe') {
-    closeRecipeForm();
-    render();
-    showMessage('');
-  }
-});
-
-// Pantry
-
-function visiblePantry() {
-  if (query.trim()) return searchAll(data, query).pantry;
-  return data.pantry;
-}
-
-function renderPantry() {
-  const list = $('#pantry-list');
-  const items = visiblePantry();
-  if (items.length === 0) {
-    list.innerHTML = `<li class="empty">${data.pantry.length ? 'No matches.' : 'Your pantry list is empty.'}</li>`;
-    return;
-  }
-  list.innerHTML = items.map((item) => `
-    <li>
-      <span>${h(item.name)}</span>
-      <span class="amount">${h(formatAmount(item))}</span>
-      <span class="actions">
-        <button type="button" class="secondary" data-action="edit-pantry" data-id="${h(item.id)}">Edit</button>
-        <button type="button" class="danger" data-action="remove-pantry" data-id="${h(item.id)}">Remove</button>
-      </span>
-    </li>`).join('');
-}
-
-function resetPantryForm() {
-  const form = $('#pantry-form');
-  form.reset();
-  editingPantryId = null;
-  $('#pantry-save').textContent = 'Add';
-  form.querySelector('[data-action="cancel-pantry"]').hidden = true;
-}
-
-$('#pantry-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
-  const editing = Boolean(editingPantryId);
-  const result = editing ? updatePantryItem(data, editingPantryId, input) : addPantryItem(data, input);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    return;
-  }
-  resetPantryForm();
-  save(result.data);
-  showMessage(editing ? 'Item updated.' : 'Added to the pantry.');
-  field(form, 'name').focus();
-});
-
-$('#view-pantry').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const { action, id } = button.dataset;
-  const item = data.pantry.find((entry) => entry.id === id);
-  if (action === 'edit-pantry' && item) {
-    const form = $('#pantry-form');
-    editingPantryId = id;
-    field(form, 'name').value = item.name;
-    field(form, 'amount').value = round(item.amount);
-    field(form, 'unit').value = item.unit;
-    $('#pantry-save').textContent = 'Save';
-    form.querySelector('[data-action="cancel-pantry"]').hidden = false;
-    field(form, 'amount').focus();
-  } else if (action === 'remove-pantry' && item) {
-    if (!confirm(`Remove ${item.name} from the pantry?`)) return;
-    if (editingPantryId === id) resetPantryForm();
-    save(removePantryItem(data, id));
-    showMessage('Item removed.');
-  } else if (action === 'cancel-pantry') {
-    resetPantryForm();
-  }
-});
-
-// Shopping list
-
-function renderShopping() {
-  const list = $('#shopping-list');
-  const items = data.shopping ?? [];
-  if (items.length === 0) {
-    list.innerHTML = '<li class="empty">Your shopping list is empty.</li>';
-    return;
-  }
-  list.innerHTML = items.map((item) => `
-    <li>
-      <label class="tick">
-        <input type="checkbox" data-action="tick-shopping" data-id="${h(item.id)}">
-        <span>${h(item.name)}</span>
-      </label>
-      <span class="amount">${h(formatShopping(item))}</span>
-      <span class="actions">
-        <button type="button" class="danger" data-action="remove-shopping" data-id="${h(item.id)}">Remove</button>
-      </span>
-    </li>`).join('');
-}
-
-$('#shopping-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const input = { name: field(form, 'name').value, amount: field(form, 'amount').value, unit: field(form, 'unit').value };
-  const result = addShoppingItem(data, input);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    return;
-  }
-  form.reset();
-  save(result.data);
-  showMessage('Added to the shopping list.');
-  field(form, 'name').focus();
-});
-
-$('#view-shopping').addEventListener('change', (event) => {
-  const box = event.target.closest('[data-action="tick-shopping"]');
-  if (!box) return;
-  const item = (data.shopping ?? []).find((entry) => entry.id === box.dataset.id);
-  const result = tickOff(data, box.dataset.id);
-  if (!result.ok) {
-    showMessage(result.errors.join(' '), 'error');
-    render();
-    return;
-  }
-  save(result.data);
-  showMessage(`${item.name} moved to the pantry.`);
-});
-
-$('#view-shopping').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action="remove-shopping"]');
-  if (!button) return;
-  const item = (data.shopping ?? []).find((entry) => entry.id === button.dataset.id);
-  if (!item || !confirm(`Remove ${item.name} from the shopping list?`)) return;
-  save(removeShoppingItem(data, item.id));
-  showMessage('Item removed.');
-});
-
-// Search
-
-$('#search').addEventListener('input', (event) => {
-  query = event.target.value;
-  render();
-});
-
-// Backup
-
-$('#export').addEventListener('click', () => {
-  const blob = new Blob([exportData(data)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `kitchen-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  showMessage('Backup saved to your downloads.');
-});
-
-$('#import').addEventListener('change', async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const text = await file.text();
-  event.target.value = '';
-  const result = importData(text);
-  if (!result.ok) {
-    showMessage(result.error, 'error');
-    return;
-  }
-  const { recipes, pantry, shopping } = result.data;
-  if (!confirm(`Replace everything in the app with this backup (${recipes.length} recipes, ${pantry.length} pantry items, ${shopping.length} shopping items)?`)) return;
-  openRecipeId = null;
-  save(result.data);
-  showMessage('Backup imported.');
-});
-
-$('#clear-all').addEventListener('click', () => {
-  if (!confirm('Delete all recipes, pantry items and shopping items? Export a backup first if you might want them back.')) return;
-  openRecipeId = null;
-  save(emptyData());
-  showMessage('All data deleted.');
-});
-
-// Settings
-
-function renderKeyStatus() {
-  $('#key-status').textContent = describeKey(getKey());
-}
-
-$('#key-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const input = field(event.currentTarget, 'key');
-  const result = setKey(input.value);
-  input.value = '';
-  if (result.ok) showMessage('Key saved in this browser.');
-  else showMessage(result.error, 'error');
-  renderKeyStatus();
-});
-
-$('#remove-key').addEventListener('click', () => {
-  clearKey();
-  renderKeyStatus();
-  showMessage('Key removed.');
-});
-
-// Assistant
-
-function renderProposals() {
-  $('#proposals').innerHTML = proposals.map((proposal, index) => `
-    <div class="card proposal">
-      <h3>Check before anything changes: ${h(proposal.summary)}</h3>
-      <ul>${describeProposal(proposal).map((line) => `<li>${h(line)}</li>`).join('')}</ul>
-      <div class="form-actions">
-        <button type="button" data-action="approve" data-index="${index}">Approve</button>
-        <button type="button" class="secondary" data-action="reject" data-index="${index}">Don't change</button>
-      </div>
-    </div>`).join('');
-}
-
-$('#assistant-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const button = form.querySelector('button[type="submit"]');
-  const answer = $('#assistant-answer');
-  button.disabled = true;
-  answer.hidden = false;
-  answer.textContent = 'Thinking...';
-  try {
-    const picked = field(form, 'photo').files[0];
-    const photo = picked ? await shrinkPhoto(picked) : null;
-    if (picked && !photo) {
-      answer.textContent = "That photo couldn't be read. Try another one.";
-      return;
+  const all = store.recipes.list();
+  $('recipe-list').replaceChildren(...all.map((recipe) => {
+    const li = document.createElement('li');
+    const text = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = recipe.title;
+    text.append(title);
+    if (recipe.servings) text.append(` · serves ${recipe.servings}`);
+    for (const field of ['ingredients', 'steps']) {
+      if (!recipe[field]) continue;
+      const p = document.createElement('p');
+      p.className = 'detail';
+      p.textContent = recipe[field];
+      text.append(p);
     }
-    const result = await runAssistant({
-      text: field(form, 'text').value,
-      photo,
-      key: getKey(),
-      data,
-      online: navigator.onLine,
-      lookupFood,
-    });
-    answer.textContent = result.text;
-    proposals = result.proposals;
-    renderProposals();
-    field(form, 'photo').value = '';
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$('#proposals').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
-  if (!button) return;
-  const index = Number(button.dataset.index);
-  const proposal = proposals[index];
-  if (!proposal) return;
-  proposals = proposals.filter((_, i) => i !== index);
-  if (button.dataset.action === 'approve') {
-    save(applyProposal(data, proposal));
-    showMessage('Pantry updated.');
-  } else {
-    showMessage('Nothing was changed.');
-  }
-  renderProposals();
-});
-
-function render() {
-  renderRecipes();
-  renderPantry();
-  renderShopping();
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(
+      smallButton('Edit', () => editRecipe(recipe), 'secondary'),
+      smallButton('Delete', () => {
+        const result = store.recipes.remove(recipe.id, (question) => window.confirm(question));
+        if (result.ok && editingRecipe === recipe.id) stopEditingRecipe();
+        renderRecipes();
+      }, 'danger'),
+    );
+    li.append(text, actions);
+    return li;
+  }));
+  $('recipe-empty').hidden = all.length > 0;
 }
 
-renderKeyStatus();
-render();
+recipeForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const recipe = Object.fromEntries(RECIPE_FIELDS.map((f) => [f, recipeForm.elements[f].value]));
+  const result = editingRecipe ? store.recipes.update(editingRecipe, recipe) : store.recipes.add(recipe);
+  if (!result.ok) {
+    showRecipeError(result.error);
+    return;
+  }
+  stopEditingRecipe();
+  renderRecipes();
+});
 
-// Saves the app's files so it opens without internet.
+$('recipe-cancel').addEventListener('click', stopEditingRecipe);
+
+// ---- Pantry and shopping list ----
+const pantryList = showItemList($('pantry-list'), store.pantry, { listName: 'pantry list' });
+showItemList($('shopping-list'), store.shopping, {
+  listName: 'shopping list',
+  extra: { label: 'Bought', run: (item) => store.moveToPantry(item.id, (question) => window.confirm(question)) },
+  onChange: () => pantryList.render(),
+});
+
+// ---- Copy list ----
+function showCopyMessage(text, isError = false) {
+  const box = $('copy-message');
+  box.textContent = text;
+  box.className = isError ? 'error' : 'muted';
+  box.hidden = !text;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers: copy from a hidden text box instead.
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.append(box);
+    box.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    box.remove();
+    return copied;
+  }
+}
+
+$('copy-list').addEventListener('click', async () => {
+  const result = store.shoppingListText();
+  if (!result.ok) return showCopyMessage(result.error, true);
+  if (await copyText(result.text)) showCopyMessage('Copied');
+  else showCopyMessage("Couldn't copy the list. Try again.", true);
+});
+
+// ---- Search ----
+// While the box has words in it, the results take the place of the tabs.
+function itemText(item) {
+  return item.quantity ? `${item.name}, ${item.quantity}` : item.name;
+}
+
+function showSearch(pressedEnter = false) {
+  const words = $('search').value;
+  const searching = pressedEnter || words.trim() !== '';
+  $('search-results').hidden = !searching;
+  if (!searching) {
+    showTab(currentTab);
+    return;
+  }
+  for (const panel of document.querySelectorAll('.tab')) panel.hidden = true;
+
+  const found = store.search(words);
+  const groups = [
+    { heading: 'Recipes', tab: 'recipes', entries: found.recipes, text: (r) => r.title },
+    { heading: 'Pantry', tab: 'pantry', entries: found.pantry, text: itemText },
+    { heading: 'Shopping list', tab: 'shopping', entries: found.shopping, text: itemText },
+  ].filter((g) => g.entries.length);
+
+  $('search-groups').replaceChildren(...groups.map((group) => {
+    const wrap = document.createElement('div');
+    const h = document.createElement('h3');
+    h.textContent = group.heading;
+    const ul = document.createElement('ul');
+    ul.className = 'list';
+    for (const entry of group.entries) {
+      const li = document.createElement('li');
+      li.append(smallButton(group.text(entry), () => {
+        $('search').value = '';
+        showSearch();
+        showTab(group.tab);
+        if (group.tab === 'recipes') editRecipe(entry);
+      }, 'link'));
+      ul.append(li);
+    }
+    wrap.append(h, ul);
+    return wrap;
+  }));
+  $('search-empty').textContent = found.message;
+  $('search-empty').hidden = !found.message;
+}
+
+$('search').addEventListener('input', () => showSearch());
+$('search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  showSearch(true);
+});
+
+renderRecipes();
+
+// ---- Settings: the Gemini key and model, kept in this browser only ----
+const settings = createSettings(window.localStorage);
+const settingsForm = $('settings-form');
+
+function showSettings(message = '') {
+  settingsForm.elements.key.value = '';
+  settingsForm.elements.key.placeholder = settings.getKey() ? 'A key is saved' : 'Paste your key';
+  settingsForm.elements.model.value = settings.getModel();
+  settingsForm.elements.model.placeholder = DEFAULT_MODEL;
+  $('remove-key').hidden = !settings.getKey();
+  $('settings-message').textContent = message;
+  $('settings-message').hidden = !message;
+}
+
+settingsForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const key = settingsForm.elements.key.value.trim();
+  if (key) settings.setKey(key);
+  settings.setModel(settingsForm.elements.model.value);
+  showSettings('Saved in this browser.');
+});
+
+$('remove-key').addEventListener('click', () => {
+  if (!window.confirm('Remove the Gemini key from this browser?')) return;
+  settings.removeKey();
+  showSettings('Key removed.');
+});
+
+showSettings();
+
+// ---- Assistant ----
+const assistant = createAssistant({ store, settings });
+const chatForm = $('chat-form');
+let proposal = null;
+
+function showChatError(text) {
+  $('chat-error').textContent = text ?? '';
+  $('chat-error').hidden = !text;
+}
+
+function say(who, text) {
+  const li = document.createElement('li');
+  li.className = who;
+  li.textContent = text;
+  $('chat').append(li);
+  li.scrollIntoView({ block: 'nearest' });
+  return li;
+}
+
+function showApproval(next) {
+  proposal = next?.changes?.length ? next : null;
+  $('approval').hidden = !proposal;
+  $('chat-send').disabled = Boolean(proposal);
+  $('approval-list').replaceChildren(...(proposal?.changes ?? []).map((change) => {
+    const li = document.createElement('li');
+    li.textContent = `${change.name}: ${change.from} → ${change.to}`;
+    return li;
+  }));
+}
+
+chatForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (proposal) return; // approve or cancel first
+  const message = chatForm.elements.message.value.trim();
+  showChatError('');
+  if (!message) return showChatError('Type what you cooked first.');
+  say('me', message);
+  chatForm.elements.message.value = '';
+  $('chat-send').disabled = true;
+  const thinking = say('info', 'Thinking…');
+  const turn = await assistant.send(message);
+  thinking.remove();
+  $('chat-send').disabled = false;
+  if (turn.error) return showChatError(turn.error);
+  if (turn.reply) say('gemini', turn.reply);
+  showApproval(turn.proposal);
+});
+
+$('approve').addEventListener('click', () => {
+  const result = assistant.approve(proposal);
+  showApproval(null);
+  pantryList.render();
+  if (!result.ok) return showChatError(result.error);
+  say('info', 'Pantry updated.');
+});
+
+$('cancel-approval').addEventListener('click', () => {
+  assistant.cancel(proposal);
+  showApproval(null);
+  say('info', 'Cancelled. Nothing was changed.');
+});
+
+$('new-chat').addEventListener('click', () => {
+  assistant.newChat();
+  showApproval(null);
+  showChatError('');
+  $('chat').replaceChildren();
+});
+
+// ---- Scan pantry ----
+const scanner = createScanner({ store, settings });
+let scanRows = null;
+
+function showScanText(id, text) {
+  $(id).textContent = text ?? '';
+  $(id).hidden = !text;
+}
+
+function scanRow(row, number) {
+  const li = document.createElement('li');
+  const tick = document.createElement('label');
+  tick.className = 'tick';
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = row.include;
+  box.setAttribute('aria-label', `Include item ${number}`);
+  tick.append(box);
+
+  const fields = document.createElement('div');
+  fields.className = 'fields';
+  const name = document.createElement('input');
+  name.value = row.name;
+  name.setAttribute('aria-label', `Name of item ${number}`);
+  const amount = document.createElement('input');
+  amount.value = row.quantity;
+  amount.placeholder = '2 kg';
+  amount.setAttribute('aria-label', `Quantity of item ${number}`);
+  fields.append(name, amount);
+
+  const note = document.createElement('p');
+  note.className = 'note';
+  const guess = row.quantity;
+  const refresh = () => {
+    const amountText = row.quantity === guess ? (guess ? `≈ ${guess} (estimate)` : 'amount unknown') : 'your amount';
+    note.textContent = `${amountText} · ${pantryStatus(store, row.name)}`;
+    li.classList.toggle('off', !row.include);
+    showScanText('scan-approval-error', '');
+  };
+  box.addEventListener('change', () => { row.include = box.checked; refresh(); });
+  name.addEventListener('input', () => { row.name = name.value; refresh(); });
+  amount.addEventListener('input', () => { row.quantity = amount.value; refresh(); });
+  refresh();
+  li.append(tick, fields, note);
+  return li;
+}
+
+function showScanApproval(rows) {
+  scanRows = rows;
+  $('scan-approval').hidden = !rows;
+  $('scan-button').disabled = Boolean(rows);
+  showScanText('scan-approval-error', '');
+  $('scan-list').replaceChildren(...(rows ?? []).map((row, i) => scanRow(row, i + 1)));
+}
+
+$('scan-button').addEventListener('click', () => {
+  showScanText('scan-error', '');
+  showScanText('scan-status', '');
+  $('scan-file').click();
+});
+
+$('scan-file').addEventListener('change', async () => {
+  const file = $('scan-file').files?.[0];
+  $('scan-file').value = ''; // lets go of the photo
+  if (!file) return;
+  $('scan-button').disabled = true;
+  showScanText('scan-status', 'Looking at the photo…');
+  let result;
+  try {
+    result = await scanner.scan(await shrinkPhoto(file));
+  } catch {
+    result = { error: "That photo couldn't be opened. Try another one." };
+  }
+  showScanText('scan-status', '');
+  $('scan-button').disabled = false;
+  if (result.error) return showScanText('scan-error', result.error);
+  showScanApproval(result.rows);
+});
+
+$('scan-approve').addEventListener('click', () => {
+  const result = applyScan(store, scanRows);
+  if (!result.ok) return showScanText('scan-approval-error', result.error); // stays open to fix
+  showScanApproval(null);
+  pantryList.render();
+  showScanText('scan-status', 'Pantry updated.');
+});
+
+$('scan-cancel').addEventListener('click', () => {
+  showScanApproval(null);
+  showScanText('scan-status', 'Cancelled. Nothing was changed.');
+});
+
+// ---- Works offline ----
+// The service worker keeps a copy of the app's files, so it opens with no connection.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

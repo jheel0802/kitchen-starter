@@ -1,23 +1,20 @@
-// Settings: the Gemini key is kept in this browser only.
-// It is stored apart from the app's data, so it is never in a backup file.
+// Settings: the Gemini key and model, kept in this browser's storage only.
+// The key is never written to a file, and it is sent only to Gemini.
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const KEY = 'kitchen.settings.geminiKey';
+const MODEL = 'kitchen.settings.geminiModel';
 
-export const KEY_NAME = 'kitchen-app-gemini-key';
-
-export function getKey(storage = globalThis.localStorage) {
-  return storage?.getItem(KEY_NAME) ?? '';
-}
-
-export function setKey(value, storage = globalThis.localStorage) {
-  const key = String(value ?? '').trim();
-  if (!key) return { ok: false, error: 'Paste a key first.' };
-  storage.setItem(KEY_NAME, key);
-  return { ok: true };
-}
-
-export function clearKey(storage = globalThis.localStorage) {
-  storage?.removeItem(KEY_NAME);
-}
-
-export function describeKey(key) {
-  return key ? `Key saved (ends in ${key.slice(-4)}).` : 'No key saved.';
+export function createSettings(storage) {
+  const read = (name) => (storage.getItem(name) ?? '').trim();
+  return {
+    getKey: () => read(KEY),
+    setKey: (key) => storage.setItem(KEY, String(key ?? '').trim()),
+    removeKey: () => storage.removeItem(KEY),
+    getModel: () => read(MODEL) || DEFAULT_MODEL,
+    setModel(model) {
+      const name = String(model ?? '').trim();
+      if (name && name !== DEFAULT_MODEL) storage.setItem(MODEL, name);
+      else storage.removeItem(MODEL);
+    },
+  };
 }

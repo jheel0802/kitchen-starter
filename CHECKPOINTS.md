@@ -2,7 +2,7 @@
 
 This repo holds a finished kitchen app for each of the first four stages of the course, one branch per stage. If you fall behind, you can swap your project for the finished one and keep going with everyone else. Your own work is saved first, so you never lose it.
 
-Stages 5 to 7 (testing, the security check and the release) have no checkpoint. You do those on whatever app you have by then.
+Stages 5 to 7 (testing, the security check and going live) have no checkpoint. You do those on whatever app you have by then.
 
 ## The checkpoints
 
@@ -10,7 +10,7 @@ Stages 5 to 7 (testing, the security check and the release) have no checkpoint. 
 |---|---|---|
 | 1. Foundations | `checkpoint-1-foundations` | A README and a .gitignore |
 | 2. Design | `checkpoint-2-design` | requirements.md and CLAUDE.md |
-| 3. Build | `checkpoint-3-build` | Tests, three hooks, recipes, pantry, shopping list, search, backup, works offline |
+| 3. Build | `checkpoint-3-build` | Tests, three hooks, recipes, pantry, shopping list, search, copy list, works offline |
 | 4. Gemini | `checkpoint-4-gemini` | Settings for your key and model, the assistant with an approval screen, Scan pantry from a photo |
 
 Each checkpoint is the finished version of that stage. To start stage 4, take checkpoint 3.

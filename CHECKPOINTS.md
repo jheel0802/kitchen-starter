@@ -2,7 +2,7 @@
 
 This repo holds a finished kitchen app for each of the first four stages of the course, one branch per stage. If you fall behind, you can swap your project for the finished one and keep going with everyone else. Your own work is saved first, so you never lose it.
 
-Stages 5 to 7 (testing, the security check and the release) have no checkpoint. You do those on whatever app you have by then.
+Stages 5 to 7 (testing, the security check and going live) have no checkpoint. You do those on whatever app you have by then.
 
 ## The checkpoints
 
